@@ -44,7 +44,7 @@ $('#lab').onclick=async e=>{
  }
  r=r||grade(x);busy=false
  remember(id,r.checks)
- results.push({title:lessons[id][0],draft,reason,score:r.score,model:r.model,feedback:r.why})
+ results.push({id,checks:r.checks,title:lessons[id][0],draft,reason,score:r.score,model:r.model,feedback:r.why})
  document.querySelectorAll('[data-key]').forEach(el=>el.disabled=true)
  $('#panel').innerHTML=`<small class="tag">${mode} · ${r.score}/6 checks</small><h2>${verdicts[r.answer]}</h2><p>${r.why}</p><p><b>Key evidence</b> · Sentence ${r.evidence+1}</p><p><b>Issues</b> · ${r.errors.map(i=>labels[i]).join(', ')||'None'}</p><b>Your revision</b><p id="mine"></p><div class="good"><b>Compare with one possible answer</b><br>${r.model}</div><p class="note">Did you preserve the group, units and outcome? Your writing is for self-review and does not affect the score.</p><button class="primary" id="advance">${pos===queue.length-1?'Review my session':'Next case'} →</button>`
  const correct=document.querySelectorAll('[data-key="evidence"]')[r.evidence]
@@ -57,10 +57,10 @@ $('#lab').onclick=async e=>{
  $('#advance').onclick=()=>{if(++pos<queue.length)render();else finish()}
 }
 function finish(){
- $('#lab').innerHTML=`<span class="tag">Session review</span><h1>${results.slice(queue[0]===0?1:0).reduce((s,r)=>s+r.score,0)} / ${(queue.length-(queue[0]===0?1:0))*6} independent checks</h1><p>${queue[0]===0?"Guided practice scored separately.":""} Review your answers before leaving this page.</p><button class="primary" id="more">Start recommended round →</button><p class="note" id="rec"></p><section id="review"></section><div class="row" style="margin:24px 0"><button id="save">Download my notes</button><button id="restart">Practice again ↻</button></div>`
+ $('#lab').innerHTML=`<span class="tag">Session review</span><h1>${results.slice(queue[0]===0?1:0).reduce((s,r)=>s+r.score,0)} / ${(queue.length-(queue[0]===0?1:0))*6} independent checks</h1>${diagnostics(results.slice(queue[0]===0?1:0))}<p>${queue[0]===0?"Guided practice scored separately.":""} Review your answers before leaving this page.</p><button class="primary" id="more">Start recommended round →</button><p class="note" id="rec"></p><section id="review"></section><div class="row" style="margin:24px 0"><button id="save">Download my notes</button><button id="restart">Practice again ↻</button></div>`
  let notes=results.map(a=>a.title+' · '+a.score+'/6\nMy revision: '+a.draft+'\nMy reason: '+a.reason+'\nFeedback: '+a.feedback+'\nExample: '+a.model).join('\n\n')
  $('#review').textContent=notes;$('#review').style.whiteSpace='pre-wrap';$('#review').style.overflowWrap='anywhere'
  $('#save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([notes],{type:'text/plain'}));a.download='PaperLens-notes.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
  $('#rec').textContent=reasonForSet();$('#more').onclick=()=>startSet(recommend(historyRows));$('#restart').onclick=()=>startSet(queue);window.scrollTo(0,0)
 }
-</script><script src="coach.js?v=switch-1"></script></html>
+</script><script src="classroom.js?v=1"></script><script src="coach.js?v=class-2"></script></html>

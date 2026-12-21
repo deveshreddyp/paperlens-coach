@@ -21,7 +21,7 @@ function startSet(set){
 }
 function bars(rows){
  if(!rows.length)return '<p>Complete a case to see results here.</p>'
- return counts(rows).map((n,i)=>'<div class="metric"><div class="row"><b>'+skills[i]+'</b><span>'+n+' / '+rows.length+' correct</span></div><progress aria-label="'+skills[i]+'" max="'+rows.length+'" value="'+n+'"></progress></div>').join('')
+ return diagnostics(rows)+counts(rows).map((n,i)=>'<div class="metric"><div class="row"><b>'+skills[i]+'</b><span>'+n+' / '+rows.length+' correct</span></div><progress aria-label="'+skills[i]+'" max="'+rows.length+'" value="'+n+'"></progress></div>').join('')
 }
 function showTab(index){
  const o=$('#other')
@@ -43,7 +43,7 @@ function showTab(index){
  }
  if(index===4)faculty()
  if(index===5)o.innerHTML='<span class="tag">Proposed classroom pilot · No results yet</span><h1>Did the lesson transfer?</h1><section><h2>One week, two groups</h2><p>Invite 40 volunteers with instructor approval. Explain that opting out will not affect grades. Keep identities outside the app. Give everyone the same unseen baseline exercise.</p><ol><li>Randomly assign 20 students to guided revision and 20 to equal-time worked examples.</li><li>Use the first practice case for instruction. Do not expose either group to the follow-up items.</li><li>One week later, give two new passages on paper without hints. Alternate passage order.</li><li>Two reviewers unaware of group assignment score population, quantity, causal restraint and evidence justification, one point each.</li></ol><h2>Before looking at results</h2><p>Compare the groups’ average changes from baseline on the four-point rubric. Report missing responses, reviewer disagreement and time spent. A half-point advantage would justify testing at a larger scale. The six app checks measure practice decisions separately.</p><p>Keep passages and writing local. Only share score exports with consent. These practice scores alone cannot establish learning gains.</p></section>'
- if(index===5)planningPanel()
+ if(index===5){classDemo();planningPanel()}
  if(index===6)switchLab()
 }
 $('#tabs').onclick=e=>{if(e.target.dataset.tab!==undefined)showTab(+e.target.dataset.tab)}
@@ -74,14 +74,19 @@ $('#scan').onclick=()=>{
  const source=$('#sourceText').value.trim(),claim=$('#claimText').value.trim(),o=$('#findings')
  if(!source||!claim){o.textContent='Enter both a source and a claim.';return}
  const {best,warnings,novel,alternatives}=inspect(source,claim)
- o.innerHTML='<small class="tag">Suggested passage · verify in context</small><p id="match"></p><div id="others"></div><h2>Review your claim</h2><p id="marked"></p><p id="newWords"></p><ul>'+warnings.map(w=>'<li>'+w.tip+'</li>').join('')+'</ul><p>Could the same evidence support a different explanation? Check context in the full passage.</p><label for="rewrite">Revise in your own words</label><textarea id="rewrite"></textarea>'
+ o.innerHTML='<small class="tag">Shared wording · check the full source</small><p id="match"></p><div id="others"></div><h2>Does any sentence answer the question?</h2><p>Look at the full excerpt before deciding. A match can contradict the claim or leave the issue open.</p><div class="choices" id="readingChoice"><button>Supports</button><button>Contradicts</button><button>Insufficient evidence</button></div><p id="reflection" role="status"></p><h2>Review your claim</h2><p id="marked"></p><p id="newWords"></p><ul>'+warnings.map(w=>'<li>'+w.tip+'</li>').join('')+'</ul><p>Could the same evidence support a different explanation? Check context in the full passage.</p><label for="rewrite">Revise in your own words</label><textarea id="rewrite"></textarea>'
+ const decisions=[...o.querySelectorAll('#readingChoice button')]
+ decisions.forEach((b,i)=>{b.setAttribute('aria-pressed','false');b.onclick=()=>{
+  decisions.forEach(x=>x.setAttribute('aria-pressed',x===b))
+  $('#reflection').textContent=['Quote the words that establish the group, outcome and amount. Narrow your claim if any part is missing.','Identify the exact conflict. Missing evidence alone does not establish the opposite.','Name the missing measurement or comparison. Revise the claim to describe only what was measured.'][i]
+ }})
  if(best.indirect){
  $('#match').textContent='Possible numerical comparison without matching terms. Check the topic first. '+best.s
  }else if(best.matches.length||best.related)highlight($('#match'),best.s,best.matches)
  else $('#match').textContent='No shared keywords. Check for paraphrases or missing evidence.'
  if(alternatives.length){
  const panel=$('#others')
- const title=document.createElement('b');title.textContent='Compare before you decide';panel.append(title)
+ const title=document.createElement('b');title.textContent='Other matches · any of these could be irrelevant';panel.append(title)
  for(const a of alternatives){const line=document.createElement('p');highlight(line,a.s,a.matches);panel.append(line)}
  }
  highlight($('#marked'),claim,warnings.flatMap(w=>w.hits).flatMap(s=>s.split(' ')))
@@ -142,3 +147,23 @@ function planningPanel(){
 }
 
 swap=Math.random()<.5;showTab(0);render()
+
+function diagnostics(rows){
+ const s=classroom.summary(rows)
+ const metric=(n,d,p)=>d?n+' of '+d+' ('+p+'%)':'No opportunities in these cases'
+ return '<div class="good"><b>Errors caught</b><br>'+metric(s.found,s.needed,s.recall)+'<br><b>False alarms</b><br>'+metric(s.extra,s.absent,s.falseAlarm)+'<p class="note">An error caught is a real change in meaning that was flagged. A false alarm is a flag for a change that was absent. Leaving a box blank can earn points, so check both counts.</p></div>'
+}
+function classDemo(){
+ const box=document.createElement('section')
+ box.style.marginTop='18px'
+ box.innerHTML='<span class="tag">Simulation only · 40 fictional profiles</span><h2>Can a good score hide missed errors?</h2><p>Replay the same verdicts and evidence choices on 17 independent cases per profile. Change only the way errors are flagged.</p><div class="choices" id="profiles"><button>Mixed responses</button><button>Flag nothing</button><button>Flag everything</button></div><div id="demoResults" aria-live="polite"></div><details><summary>How the simulation works</summary><p>Seed 476. Each profile has a probability drawn uniformly between 50% and 90% for correct verdicts and evidence choices. Mixed responses use that same probability to catch an error and a 10% chance to flag an absent error. The other two strategies override only the flags. These are hypothetical choices. No student records, learning effects or writing scores are involved.</p><a href="https://github.com/deveshreddyp/paperlens-coach/blob/main/classroom.js">Reproduce this test</a></details>'
+ $('#other').append(box)
+ const buttons=[...box.querySelectorAll('button')]
+ buttons.forEach((b,i)=>b.onclick=()=>{
+  buttons.forEach(x=>x.setAttribute('aria-pressed',x===b))
+  const rows=classroom.simulate(['mixed','blank','all'][i])
+  const s=classroom.summary(rows)
+  $('#demoResults').innerHTML='<b>'+s.overall+'% of checks correct · '+s.attempts+' simulated attempts</b>'+diagnostics(rows)+'<p>'+['Look at which errors the simulated group missed, even when its overall score seems high.','Every genuine error went undetected. Most of the four possible changes are absent, so blank boxes still earn points.','Every genuine error was caught, but every absent error was also flagged.'][i]+'</p>'
+ })
+ buttons[1].click()
+}
