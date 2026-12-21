@@ -44,17 +44,41 @@ function recommend(rows){
  const rank=cases.map((c,i)=>({i,value:(c.errors.reduce((s,j)=>s+miss[j+2],0)+miss[0]*(c.answer===1)+miss[1])/(1+seen[i])-seen[i]*2-(recent.slice(-3).some(r=>r.id===i)?100:0)}))
  return rank.slice(3).sort((a,b)=>b.value-a.value||a.i-b.i).slice(0,3).map(x=>x.i)
 }
+// Prefer observed comparisons over predictions and study aims. No truth label.
 function inspect(source,claim){
+ const stems=s=>new Set((s.toLowerCase().match(/[a-z]{4,}/g)||[]).map(w=>w.slice(0,5)))
+ const roots=stems(claim)
+ const quantitative=/\d|\b(half|double[ds]?|more|higher|fewer|less|most|all|every|twice)\b/i.test(claim)
+ const tentative=/\b(plan(s|ned)?|hypothe\w+|propos\w+|aim(s|ed)?|target|designed|whether|predict\w+|forecast\w+|expected|hoped|intended)\b/i
+ const observation=/\b(measured|reported|only|unchanged|observed|recorded|remained|stayed|identical|rose|fell|decreased|increased|averaged|scored|ran|doubled|showed|found|grew|recruited)\b/i
+ const num=/\d|\b(one|two|three|four|five|six|seven|eight|nine|ten|twelve|twenty|half|doubled)\b/i
  const words=s=>new Set(s.toLowerCase().match(/[\p{L}]{3,}|\d+(?:\.\d+)?%?/gu)?.filter(w=>!['the','that','and','with','was','were','for','from','this','are','has','had'].includes(w))||[])
  const keys=words(claim)
  const spans=source.split(/(?<=[.!?])\s+|\n+/).filter(s=>s.trim()).map(s=>{
  const matches=[...words(s)].filter(w=>keys.has(w))
- return {s,matches}
- }).sort((a,b)=>b.matches.length-a.matches.length)
+ const related=[...stems(s)].filter(w=>roots.has(w)).length
+ const strength=Math.min(matches.length,4)+.35*Math.min(related,3)+(observation.test(s)?1.7:0)+(quantitative&&num.test(s)?1.35:0)-(tentative.test(s)?5:0)
+ return {s,matches,strength,related}
+ }).sort((a,b)=>b.strength-a.strength)
+ // Never suggest a completely unrelated sentence on the basis of numbers alone.
+ const viable=spans.filter(a=>a.matches.length||a.related)
+ // For short extracts a comparison often follows the sentence naming the topic.
+ // Label rather than hide such candidates when the terms differ.
+ if(quantitative && spans.length<=4){
+ for(const a of spans){
+ if(!viable.includes(a)&&!tentative.test(a.s)&&num.test(a.s)&&
+ (a.s.match(/\d+(?:\.\d+)?|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/gi)||[]).length>=2){
+ a.indirect=true;viable.push(a)
+ }
+ }
+ viable.sort((a,b)=>b.strength-a.strength)
+ }
+ if(viable.length)spans.splice(0,spans.length,...viable)
+ if(!spans.length)spans.push({s:'',matches:[],related:0})
  const best=spans[0],warnings=[]
  const rules=[[/\b(all|every|everyone|always|never|universally)\b/gi,'Scope · Does the sample cover everyone named?'],[/\b(causes?|caused|raises?|leads? to|prevents?|guarantees?|results? in|makes?|improves?|boosts?|ensures?)\b/gi,'Causality · What rules out other explanations?'],[/\d+(?:\.\d+)?%?/g,'Units · Check the denominator, baseline and units.'],[/\b(no|not|none|without|never|cannot)\b/gi,'Direction · Does the passage support this negative statement?']]
  for(const [pattern,tip] of rules){const hits=claim.match(pattern);if(hits)warnings.push({hits,tip})}
  const novel=[...keys].filter(w=>!words(best?.s||'').has(w)).slice(0,8)
- return {best,warnings,novel}
+ return {best,warnings,novel,alternatives:spans.slice(1,3).filter(a=>a.matches.length||a.related)}
 }
 if(typeof module!=='undefined')Object.assign(module.exports,{recommend,inspect,cases,extraLessons})

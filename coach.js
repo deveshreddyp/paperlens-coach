@@ -7,7 +7,7 @@ function remember(id,checks){
  historyRows=[...historyRows,{id,checks}].slice(-300)
  try{localStorage.setItem(key,JSON.stringify(historyRows))}catch{persistent=false}
 }
-const names=['Practice','Case library','Check a claim','My progress','Faculty','Pilot']
+const names=['Practice','Case library','Check a claim','My progress','Faculty','Pilot','Evidence switch']
 const counts=rows=>skills.map((_,i)=>rows.reduce((n,r)=>n+Number(r.checks[i]),0))
 function reasonForSet(){
  if(!historyRows.length)return 'Start with three new examples. Later rounds use your last 12 attempts.'
@@ -43,6 +43,8 @@ function showTab(index){
  }
  if(index===4)faculty()
  if(index===5)o.innerHTML='<span class="tag">Proposed classroom pilot · No results yet</span><h1>Did the lesson transfer?</h1><section><h2>One week, two groups</h2><p>Invite 40 volunteers with instructor approval. Explain that opting out will not affect grades. Keep identities outside the app. Give everyone the same unseen baseline exercise.</p><ol><li>Randomly assign 20 students to guided revision and 20 to equal-time worked examples.</li><li>Use the first practice case for instruction. Do not expose either group to the follow-up items.</li><li>One week later, give two new passages on paper without hints. Alternate passage order.</li><li>Two reviewers unaware of group assignment score population, quantity, causal restraint and evidence justification, one point each.</li></ol><h2>Before looking at results</h2><p>Compare the groups’ average changes from baseline on the four-point rubric. Report missing responses, reviewer disagreement and time spent. A half-point advantage would justify testing at a larger scale. The six app checks measure practice decisions separately.</p><p>Keep passages and writing local. Only share score exports with consent. These practice scores alone cannot establish learning gains.</p></section>'
+ if(index===5)planningPanel()
+ if(index===6)switchLab()
 }
 $('#tabs').onclick=e=>{if(e.target.dataset.tab!==undefined)showTab(+e.target.dataset.tab)}
 function faculty(){
@@ -60,7 +62,7 @@ function faculty(){
  imports=next;input.disabled=false;$('#status').textContent=next.length+' files accepted, '+(files.length-next.length)+' skipped.';display()
  }
 }
-$('#custom').innerHTML=`<span class="tag">Private workspace · English text</span><h1>Check a claim</h1><p>Paste an excerpt and one sentence you want to test. Everything here runs locally. Word overlap is a reading aid, not a fact check.</p><div class="grid"><section><label for="sourceText">Source excerpt</label><textarea id="sourceText" maxlength="16000" placeholder="Paste up to 16,000 characters"></textarea><label for="claimText">Claim</label><textarea id="claimText" maxlength="900" placeholder="What do you think the source shows?"></textarea><button id="scan" class="primary">Find evidence →</button><div class="row" style="margin-top:12px"><button id="example">Load example</button><button id="wipe">Clear text</button></div></section><section id="findings" aria-live="polite" class="soft"><h2>Reading notes</h2>Check which words overlap, what the claim adds and whether the units agree.</section></div>`
+$('#custom').innerHTML=`<span class="tag">Private workspace · English text</span><h1>Check a claim</h1><p>Paste an excerpt and one sentence you want to test. Everything here runs locally. This tool looks for shared wording and reported results. It cannot verify a claim.</p><div class="grid"><section><label for="sourceText">Source excerpt</label><textarea id="sourceText" maxlength="16000" placeholder="Paste up to 16,000 characters"></textarea><label for="claimText">Claim</label><textarea id="claimText" maxlength="900" placeholder="What do you think the source shows?"></textarea><button id="scan" class="primary">Find evidence →</button><div class="row" style="margin-top:12px"><button id="example">Load example</button><button id="wipe">Clear text</button></div></section><section id="findings" aria-live="polite" class="soft"><h2>Reading notes</h2>Check which words overlap, what the claim adds and whether the units agree.</section></div>`
 function highlight(el,s,hits){
  const match=new Set(hits.map(w=>w.toLowerCase()))
  for(const part of s.split(/([\p{L}]+|\d+(?:\.\d+)?%?)/gu)){
@@ -71,10 +73,17 @@ function highlight(el,s,hits){
 $('#scan').onclick=()=>{
  const source=$('#sourceText').value.trim(),claim=$('#claimText').value.trim(),o=$('#findings')
  if(!source||!claim){o.textContent='Enter both a source and a claim.';return}
- const {best,warnings,novel}=inspect(source,claim)
- o.innerHTML='<small class="tag">Closest sentence by word overlap</small><p id="match"></p><h2>Review your claim</h2><p id="marked"></p><p id="newWords"></p><ul>'+warnings.map(w=>'<li>'+w.tip+'</li>').join('')+'</ul><p>Could the same evidence support a different explanation? Check context in the full passage.</p><label for="rewrite">Revise in your own words</label><textarea id="rewrite"></textarea>'
- if(best.matches.length)highlight($('#match'),best.s,best.matches)
+ const {best,warnings,novel,alternatives}=inspect(source,claim)
+ o.innerHTML='<small class="tag">Suggested passage · verify in context</small><p id="match"></p><div id="others"></div><h2>Review your claim</h2><p id="marked"></p><p id="newWords"></p><ul>'+warnings.map(w=>'<li>'+w.tip+'</li>').join('')+'</ul><p>Could the same evidence support a different explanation? Check context in the full passage.</p><label for="rewrite">Revise in your own words</label><textarea id="rewrite"></textarea>'
+ if(best.indirect){
+ $('#match').textContent='Possible numerical comparison without matching terms. Check the topic first. '+best.s
+ }else if(best.matches.length||best.related)highlight($('#match'),best.s,best.matches)
  else $('#match').textContent='No shared keywords. Check for paraphrases or missing evidence.'
+ if(alternatives.length){
+ const panel=$('#others')
+ const title=document.createElement('b');title.textContent='Compare before you decide';panel.append(title)
+ for(const a of alternatives){const line=document.createElement('p');highlight(line,a.s,a.matches);panel.append(line)}
+ }
  highlight($('#marked'),claim,warnings.flatMap(w=>w.hits).flatMap(s=>s.split(' ')))
  $('#newWords').textContent=novel.length?'Terms to verify against the source: '+novel.join(', '):'Shared wording alone does not prove support.'
  o.scrollIntoView({block:'nearest'})
@@ -82,5 +91,54 @@ $('#scan').onclick=()=>{
 $('#example').onclick=()=>{$('#sourceText').value=lessons[0][2].join(' ');$('#claimText').value=lessons[0][1];$('#scan').click()}
 $('#wipe').onclick=()=>{$('#sourceText').value='';$('#claimText').value='';$('#findings').textContent='Workspace cleared.'}
 for(const el of [$('#sourceText'),$('#claimText')])el.oninput=()=>{$('#findings').textContent='Run the check to update your notes.'}
-showTab(0)
-render()
+
+
+// Each pair changes one property of the evidence while leaving the claim fixed.
+const pairs=[
+ ['Cause','The reminders increased attendance.','Students chose whether to receive reminders. Attendance was 80% with reminders and 65% without.','In a large randomised trial with full follow-up, students assigned reminders attended at 80% versus 65% for the control group. The difference was statistically significant.',1,'Assignment matters. In the opt-in study, motivated students could have opted in. Random allocation makes that explanation less likely. The evidence supports a causal effect in the trial setting.'],
+ ['Units','The completion rate rose by 10%.','Completion rose from 50% to 55%.','Completion rose from 50% to 60%.',0,'Divide the change by the starting rate. Five points divided by 50 is 10%. Ten points divided by 50 is 20%.'],
+ ['Scope','Every surveyed class improved.','Across six surveyed classes, the average mark rose by three points.','Each of the six classes gained at least one point in its average mark.',1,'One class can decline even when the overall average rises. Only a class-by-class statement supports “every”.'],
+ ['Outcome','More individual readers used the library.','Loans rose from 80 to 95. The library counted 110 distinct readers, up from 100.','The number of books borrowed rose from 80 to 95. Total visits increased from 100 to 110.',0,'The same reader can visit or borrow repeatedly. Only a distinct reader count answers the claim.']
+]
+let roundIndex=0,answers=[],swap=false
+function switchLab(){
+ const o=$('#other')
+ if(roundIndex===pairs.length){
+ const correct=answers.filter(a=>a.ok).length
+ const over=answers.filter(a=>!a.ok&&a.conf===90).length
+ const loss=answers.reduce((s,a)=>s+(a.conf/100-Number(a.ok))**2,0)/answers.length
+ o.innerHTML='<span class="tag">Evidence switch · Session only</span><h1>'+correct+' / 4 decisions supported</h1><section><h2>Where did confidence outrun evidence?</h2><p>'+over+' high-confidence misses. Your average squared probability error was '+loss.toFixed(3)+' (0 is best). A 90% prediction on a wrong answer costs 0.81. Four answers are too few to assess long-term calibration.</p>'+answers.map((a,i)=>'<p><b>'+pairs[i][0]+' · '+a.conf+'% confident · '+(a.ok?'Correct':'Revisit')+'</b><br>'+pairs[i][5]+'</p>').join('')+'<button id="again">Try the pairs again</button></section>'
+ $('#again').onclick=()=>{roundIndex=0;answers=[];swap=Math.random()<.5;switchLab()};return
+ }
+ const [topic,claim,a,b,key,why]=pairs[roundIndex]
+ const shown=swap?[b,a]:[a,b],target=swap?1-key:key
+ const prior=answers[roundIndex]
+ o.innerHTML='<span class="tag">Evidence switch · '+(roundIndex+1)+' of 4 · Fictional studies</span><h1>Which source supports this claim?</h1><article><blockquote style="margin:0">“'+claim+'”</blockquote></article><div class="tiles">'+shown.map((s,i)=>'<button data-source="'+i+'" aria-pressed="false"><small>Source '+('AB'[i])+'</small>'+s+'</button>').join('')+'</div><section><b>How confident are you in your choice?</b><div class="choices">'+[50,70,90].map(c=>'<button data-conf="'+c+'" aria-pressed="false">'+c+'%</button>').join('')+'</div><button class="primary" id="reveal" disabled>Explain the difference</button><div aria-live="polite" id="expl"></div></section>'
+ let pick=prior?.pick, conf=prior?.conf
+ const btns=o.querySelectorAll('[data-source],[data-conf]')
+ function paint(){
+ for(const b of btns)b.setAttribute('aria-pressed',b.dataset.source!==undefined?+b.dataset.source===pick:+b.dataset.conf===conf)
+ $('#reveal').disabled=pick===undefined||!conf
+ }
+ for(const b of btns)b.onclick=()=>{if(b.dataset.source!==undefined)pick=+b.dataset.source;else conf=+b.dataset.conf;paint()}
+ function reveal(){
+ if(!prior)answers.push({pick,conf,ok:pick===target})
+ for(const b of btns)b.disabled=true
+ $('#reveal').hidden=true
+ $('#expl').innerHTML='<div class="good"><b>'+(pick===target?'Correct':'Look again')+' · Source '+('AB'[target])+' · '+topic+'</b><p>'+why+'</p><button id="nextPair">'+(roundIndex===3?'Review decisions':'Next pair')+' →</button></div>'
+ $('#nextPair').onclick=()=>{roundIndex++;swap=Math.random()<.5;switchLab();window.scrollTo(0,0)}
+ }
+ $('#reveal').onclick=reveal;paint();if(prior)reveal()
+}
+function planningPanel(){
+ $('#other').insertAdjacentHTML('beforeend',`<section class="soft" style="margin-top:18px"><span class="tag">Synthetic planning exercise · No student records</span><h2>How noisy is a small pilot?</h2><p>Choose a hypothetical advantage for guided revision on a four-point rubric. Each row summarises 10,000 simulated trials. This does not measure learning in PaperLens.</p><div class="choices" id="scenario"></div><div id="power" aria-live="polite"></div><details><summary>Assumptions and reproducibility</summary><p>Each student has a baseline probability between 20% and 70%, sampled uniformly. Both groups gain five percentage points per skill. The guided group receives the selected additional advantage divided by four. Four binary skills are sampled independently given ability. One task at baseline, two at follow-up. No attrition or rater error. Approximate intervals use the difference in mean changes ± 2.03 standard errors. These assumptions may be optimistic.</p><a href="https://github.com/deveshreddyp/paperlens-coach/blob/main/simulate.js">Reproduce the simulation</a></details></section>`)
+ const data=[[.025,.0963,.2588,.5153],[.0211,.1736,.5493,.8854],[.0234,.3091,.8438,.9949]]
+ function set(i){
+ $('#scenario').innerHTML=[0,.25,.5,.75].map((v,j)=>'<button data-index="'+j+'" aria-pressed="'+(j===i)+'">'+(j?'+'+v+' points':'No effect')+'</button>').join('')
+ $('#power').innerHTML='<p>Share of trials with a positive difference and an approximate 95% interval excluding zero</p>'+[20,50,100].map((n,j)=>'<label>'+n+' per group · '+(100*data[j][i]).toFixed(1)+'%<progress max="1" value="'+data[j][i]+'"></progress></label>').join('')+'<p>With 20 per group, even under no extra benefit, 9.0% of trials reached the half-point threshold. A single observed gain is insufficient evidence.</p>'
+ }
+ $('#scenario').onclick=e=>{if(e.target.dataset.index!==undefined)set(+e.target.dataset.index)}
+ set(2)
+}
+
+swap=Math.random()<.5;showTab(0);render()
