@@ -1,6 +1,6 @@
 const http=require('node:http'), fs=require('node:fs'), check=require('./api/check')
 http.createServer(async (req,res)=>{
- const url=req.url
+ const url=req.url.split('?')[0]
  if(url==='/api/check'){
   let raw=''
   try{for await(const part of req){raw+=part;if(raw.length>4096)return res.writeHead(413).end()}

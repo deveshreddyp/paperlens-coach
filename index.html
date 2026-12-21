@@ -8,7 +8,7 @@
 <header><nav><b class="logo"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#18493e"/><path d="M9 8h14v18H9zM12 13h8m-8 4h5" stroke="white" fill="none" stroke-width="1.8"/><circle cx="22" cy="21" r="5" fill="#ffcf89" stroke="#18493e"/><path d="M25 25l5 5" stroke="#ffcf89" stroke-width="3"/></svg>PaperLens</b><button onclick="help.showModal()">How it works</button></nav></header>
 <dialog id="help" style="max-width:min(450px,90%);border:none;border-radius:16px;color:inherit;padding:28px"><h2>Read like a reviewer</h2><p>Choose the source sentence that best tests the claim. Decide how much it supports and mark every change in meaning. Write your own version before checking the example.</p><p>Each case scores one verdict, one evidence choice and four checks. Leave all four unchecked if the claim is accurate. Compare your writing yourself. No AI grades your words.</p><form method="dialog"><button>Close</button></form></dialog>
 <main><div class="tabs" aria-label="Sections" id="tabs"></div><div id="lab"></div><div id="custom" hidden></div><div id="other" hidden></div><footer>Original fictional examples · Saved history contains only case IDs and check results · No sign-in required</footer></main>
-<script src="scoring.js"></script><script>
+<script src="scoring.js?v=ffe97e3"></script><script>
 const lessons=[
 ['The optional lab','Adding a Python lab raises every engineering student’s score by 8%.',['At one Bengaluru college, 28 volunteers who attended an optional Python lab scored eight points higher on average than classmates who skipped it.','Lab sessions took place on Fridays.','The instructor posted exercises online.']],
 ['The late library','Longer library hours helped 30% more students pass their exams.',['The library added evening hours during exam week.','Its counter recorded 260 visits that week, up from 200 the previous week.','The reading room had 60 seats.']],
@@ -62,4 +62,4 @@ function finish(){
  $('#save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([notes],{type:'text/plain'}));a.download='PaperLens-notes.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
  $('#rec').textContent=reasonForSet();$('#more').onclick=()=>startSet(recommend(historyRows));$('#restart').onclick=()=>startSet(queue);window.scrollTo(0,0)
 }
-</script><script src="coach.js"></script></html>
+</script><script src="coach.js?v=ffe97e3"></script></html>
