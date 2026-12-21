@@ -43,7 +43,7 @@ function showTab(index){
  }
  if(index===4)faculty()
  if(index===5)o.innerHTML='<span class="tag">Proposed classroom pilot · No results yet</span><h1>Did the lesson transfer?</h1><section><h2>One week, two groups</h2><p>Invite 40 volunteers with instructor approval. Explain that opting out will not affect grades. Keep identities outside the app. Give everyone the same unseen baseline exercise.</p><ol><li>Randomly assign 20 students to guided revision and 20 to equal-time worked examples.</li><li>Use the first practice case for instruction. Do not expose either group to the follow-up items.</li><li>One week later, give two new passages on paper without hints. Alternate passage order.</li><li>Two reviewers unaware of group assignment score population, quantity, causal restraint and evidence justification, one point each.</li></ol><h2>Before looking at results</h2><p>Compare the groups’ average changes from baseline on the four-point rubric. Report missing responses, reviewer disagreement and time spent. A half-point advantage would justify testing at a larger scale. The six app checks measure practice decisions separately.</p><p>Keep passages and writing local. Only share score exports with consent. These practice scores alone cannot establish learning gains.</p></section>'
- if(index===5){classDemo();planningPanel()}
+ if(index===5){classDemo();planningPanel();retrievalNotes()}
  if(index===6)switchLab()
 }
 $('#tabs').onclick=e=>{if(e.target.dataset.tab!==undefined)showTab(+e.target.dataset.tab)}
@@ -62,7 +62,7 @@ function faculty(){
  imports=next;input.disabled=false;$('#status').textContent=next.length+' files accepted, '+(files.length-next.length)+' skipped.';display()
  }
 }
-$('#custom').innerHTML=`<span class="tag">Private workspace · English text</span><h1>Check a claim</h1><p>Paste an excerpt and one sentence you want to test. Everything here runs locally. This tool looks for shared wording and reported results. It cannot verify a claim.</p><div class="grid"><section><label for="sourceText">Source excerpt</label><textarea id="sourceText" maxlength="16000" placeholder="Paste up to 16,000 characters"></textarea><label for="claimText">Claim</label><textarea id="claimText" maxlength="900" placeholder="What do you think the source shows?"></textarea><button id="scan" class="primary">Find evidence →</button><div class="row" style="margin-top:12px"><button id="example">Load example</button><button id="wipe">Clear text</button></div></section><section id="findings" aria-live="polite" class="soft"><h2>Reading notes</h2>Check which words overlap, what the claim adds and whether the units agree.</section></div>`
+$('#custom').innerHTML=`<span class="tag">Private workspace · English text</span><h1>Check a claim</h1><p>Paste a source and a claim or question. PaperLens ranks up to three passages on your device. Check them against the full text before you decide.</p><div class="grid"><section><label for="sourceText">Source excerpt</label><textarea id="sourceText" maxlength="16000" placeholder="Paste up to 16,000 characters"></textarea><label for="claimText">Claim or question</label><textarea id="claimText" maxlength="900" placeholder="What do you think the source shows?"></textarea><button id="scan" class="primary">Find evidence →</button><div class="choices" style="margin-top:12px"><button id="example">Load example</button><button id="abstract">Try an abstract</button><button id="wipe">Clear text</button></div></section><section id="findings" aria-live="polite" class="soft"><h2>Reading notes</h2>Check which words overlap, what the claim adds and whether the units agree.</section></div>`
 function highlight(el,s,hits){
  const match=new Set(hits.map(w=>w.toLowerCase()))
  for(const part of s.split(/([\p{L}]+|\d+(?:\.\d+)?%?)/gu)){
@@ -71,29 +71,69 @@ function highlight(el,s,hits){
  }
 }
 $('#scan').onclick=()=>{
- const source=$('#sourceText').value.trim(),claim=$('#claimText').value.trim(),o=$('#findings')
- if(!source||!claim){o.textContent='Enter both a source and a claim.';return}
+ const source=$('#sourceText').value,claim=$('#claimText').value.trim(),o=$('#findings')
+ if(!source.trim()||!claim){o.textContent='Enter both a source and a claim.';return}
  const {best,warnings,novel,alternatives}=inspect(source,claim)
- o.innerHTML='<small class="tag">Shared wording · check the full source</small><p id="match"></p><div id="others"></div><h2>Does any sentence answer the question?</h2><p>Look at the full excerpt before deciding. A match can contradict the claim or leave the issue open.</p><div class="choices" id="readingChoice"><button>Supports</button><button>Contradicts</button><button>Insufficient evidence</button></div><p id="reflection" role="status"></p><h2>Review your claim</h2><p id="marked"></p><p id="newWords"></p><ul>'+warnings.map(w=>'<li>'+w.tip+'</li>').join('')+'</ul><p>Could the same evidence support a different explanation? Check context in the full passage.</p><label for="rewrite">Revise in your own words</label><textarea id="rewrite"></textarea>'
+ o.innerHTML='<small class="tag">Reading suggestions · verify in context</small><div id="suggestions"></div><h2>What does the source establish?</h2><p>Look at the full excerpt before deciding. A match can contradict the claim or leave the issue open.</p><div class="choices" id="readingChoice"><button>Supports</button><button>Contradicts</button><button>Insufficient evidence</button></div><p id="reflection" role="status"></p><h2>Review your claim</h2><p id="marked"></p><p id="newWords"></p><ul>'+warnings.map(w=>'<li>'+w.tip+'</li>').join('')+'</ul><p>Could the same evidence support a different explanation? Check context in the full passage.</p><label for="rewrite">Revise in your own words</label><textarea id="rewrite"></textarea>'
  const decisions=[...o.querySelectorAll('#readingChoice button')]
  decisions.forEach((b,i)=>{b.setAttribute('aria-pressed','false');b.onclick=()=>{
   decisions.forEach(x=>x.setAttribute('aria-pressed',x===b))
   $('#reflection').textContent=['Quote the words that establish the group, outcome and amount. Narrow your claim if any part is missing.','Identify the exact conflict. Missing evidence alone does not establish the opposite.','Name the missing measurement or comparison. Revise the claim to describe only what was measured.'][i]
  }})
- if(best.indirect){
- $('#match').textContent='Possible numerical comparison without matching terms. Check the topic first. '+best.s
- }else if(best.matches.length||best.related)highlight($('#match'),best.s,best.matches)
- else $('#match').textContent='No shared keywords. Check for paraphrases or missing evidence.'
- if(alternatives.length){
- const panel=$('#others')
- const title=document.createElement('b');title.textContent='Other matches · any of these could be irrelevant';panel.append(title)
- for(const a of alternatives){const line=document.createElement('p');highlight(line,a.s,a.matches);panel.append(line)}
+ const list=$('#suggestions')
+ if(!best.s){
+  list.innerHTML='<p id="match"><b>No clear match.</b> The evidence may be missing or phrased differently. Check the original passage, especially the reported results.</p>'
+ }else{
+  for(const [rank,a] of [best,...alternatives].entries()){
+   const block=document.createElement('div')
+   block.className='passage'
+   const label=document.createElement('small')
+   label.textContent=(rank?'Alternative '+rank:'First suggestion')+' · sentence '+(a.i+1)
+   const line=document.createElement('p')
+   if(!rank)line.id='match'
+   highlight(line,a.s,a.matches)
+   const cues=document.createElement('p')
+   cues.className='note'
+   cues.textContent='Reading cues · '+a.reasons.join(' · ')
+   const jump=document.createElement('button')
+   jump.textContent='Show in source'
+   jump.setAttribute('aria-label','Show sentence '+(a.i+1)+' in source')
+   jump.onclick=()=>{
+    const text=$('#sourceText')
+    text.focus()
+    text.setSelectionRange(a.start,a.start+a.s.length)
+    text.scrollIntoView({block:'center'})
+    // Some mobile browsers keep a selected sentence outside the visible area.
+    const copy=text.cloneNode()
+    copy.removeAttribute('id')
+    Object.assign(copy.style,{position:'absolute',visibility:'hidden',width:text.offsetWidth+'px',height:'1px',minHeight:'0'})
+    text.parentNode.append(copy)
+    copy.value=source.slice(0,a.start)
+    text.scrollTop=Math.max(0,copy.scrollHeight-54)
+    copy.remove()
+   }
+   block.append(label)
+   if(a.weak){
+    const warning=document.createElement('p')
+    warning.className='note warn'
+    warning.textContent='Weak match. Check whether the source actually addresses your question.'
+    block.append(warning)
+   }
+   block.append(line,cues,jump)
+   list.append(block)
+  }
  }
  highlight($('#marked'),claim,warnings.flatMap(w=>w.hits).flatMap(s=>s.split(' ')))
  $('#newWords').textContent=novel.length?'Terms to verify against the source: '+novel.join(', '):'Shared wording alone does not prove support.'
  o.scrollIntoView({block:'nearest'})
 }
 $('#example').onclick=()=>{$('#sourceText').value=lessons[0][2].join(' ');$('#claimText').value=lessons[0][1];$('#scan').click()}
+$('#abstract').onclick=()=>{
+ $('#sourceText').value='BACKGROUND Attendance was low last year. OBJECTIVE We aimed to test whether reminders increased attendance. Students chose whether to enable reminders. Attendance was checked at the door. RESULTS Students opting in had 80% attendance versus 65% among the others. CONCLUSION The groups may have differed in motivation before the study.'
+ $('#claimText').value='Enabling reminders increased attendance by 15%.'
+ $('#scan').click()
+ $('#suggestions').insertAdjacentHTML('afterend','<details><summary>Review this fictional study</summary><p>Compare the two attendance rates. The gap is 15 percentage points. The students chose whether to opt in, so the data alone cannot establish cause. Look at the methods and conclusion alongside the result.</p></details>')
+}
 $('#wipe').onclick=()=>{$('#sourceText').value='';$('#claimText').value='';$('#findings').textContent='Workspace cleared.'}
 for(const el of [$('#sourceText'),$('#claimText')])el.oninput=()=>{$('#findings').textContent='Run the check to update your notes.'}
 
@@ -166,4 +206,11 @@ function classDemo(){
   $('#demoResults').innerHTML='<b>'+s.overall+'% of checks correct · '+s.attempts+' simulated attempts</b>'+diagnostics(rows)+'<p>'+['Look at which errors the simulated group missed, even when its overall score seems high.','Every genuine error went undetected. Most of the four possible changes are absent, so blank boxes still earn points.','Every genuine error was caught, but every absent error was also flagged.'][i]+'</p>'
  })
  buttons[1].click()
+}
+
+function retrievalNotes(){
+ const panel=document.createElement('section')
+ panel.style.marginTop='18px'
+ panel.innerHTML='<span class="tag">Software evaluation · public examples</span><h2>How often is the right sentence visible?</h2><p>On 209 SciFact claim and abstract pairs with labelled evidence, the first suggestion matched in <b>135 cases</b>. At least one of the first three matched in <b>186 cases</b>. The previous version matched 103 and 170 respectively.</p><p>In 98 of 114 pairs without labelled evidence, the tool still offered a passage. A sentence can share the topic while leaving the claim unanswered.</p><p class="note">These development benchmarks measure sentence selection. A match can support or contradict the claim. Student learning remains untested.</p><a href="https://github.com/deveshreddyp/paperlens-coach#evidence-retrieval">Compare both benchmarks and methods</a>'
+ $('#other').append(panel)
 }

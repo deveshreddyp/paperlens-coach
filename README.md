@@ -12,7 +12,7 @@ The HTML client sends only four fields to POST /api/check. Example request for t
 
     {"id":0,"evidence":0,"answer":1,"errors":[0,1,2]}
 
-The server validates indices and returns a score, six checks, rationale and example answer. The same rubric runs in the browser if the API is unavailable. For static hosting, serve index.html, coach.js and scoring.js together. On Vercel the api directory provides the serverless function.
+The server validates indices and returns a score, six checks, rationale and example answer. The same rubric runs in the browser if the API is unavailable. For static hosting, serve index.html, coach.js, classroom.js, scoring.js, retrieval.js and weights.js together. On Vercel the api directory provides the serverless function.
 
 Each case awards one point for the verdict, one for evidence selection, and one each for identifying the presence or absence of four errors. The guided case is excluded from the independent score. Free text stays in the page and can be downloaded locally. Refresh clears written drafts. The last 300 sets of check results and case IDs stay in local storage until cleared.
 
@@ -26,7 +26,7 @@ Developed with ChatGPT assistance for lesson design, code and testing. No privat
 
 The original guided case and two independent cases open first. Use Case library to select another round. Recommended rounds weight missed decisions in the last 12 attempts and reduce repeat exposure. My progress shows the six skills across attempts, including repeats.
 
-Check a claim ranks pasted English sentences using shared words, stems, numerical comparisons and cues distinguishing hypotheses from results, highlights overlaps, and prompts review of scope, causality, negation and numbers. It cannot verify citations, reliably infer meaning or grade prose. Text processing is local. Keep a copy of drafts before changing inputs.
+Check a claim ranks pasted English passages, highlights shared words and prompts review of scope, causality, negation and numbers. It cannot verify citations, reliably infer meaning or grade prose. Text processing is local. Keep a copy of drafts before changing inputs.
 
 For the faculty view, export scores from My progress and import voluntary JSON files together. Imports remain in memory. Results count attempts, not unique learners. Files are unverified and may contain duplicate attempts. Do not use them for grades or misconduct decisions. Clear scores on shared computers.
 
@@ -36,17 +36,47 @@ The Pilot tab describes a proposed evaluation with separate human scoring. No cl
 
 Open **Evidence switch**. Pick a source for the same claim under two different study designs. Commit to a confidence level before revealing the reason. Four pairs cover selection bias, percent versus percentage points, group averages and repeated observations. The probability error is a reflection prompt. Four decisions cannot establish calibration.
 
-## What has been measured?
+## Evidence retrieval
 
-Run `node evaluate.js`. The target is the first relevant source sentence or abstention, not truth classification. These are small, hand-written English diagnostics. No students took part.
+Choose **Check a claim → Try an abstract**. Compare the study objective and result, then select **Show in source** to highlight the exact passage. A warning marks potentially weak suggestions. You decide whether the source supports, contradicts or leaves the claim open. The sample includes a worked explanation. Everything runs locally.
 
-| Diagnostic | Prior overlap rule | Revised ranking |
-|---|---:|---:|
-| In-app practice, used during development | 15/18 | 18/18 |
-| Difficult examples, used during development | 4/12 | 9/12 |
-| Fresh examples written after tuning | 5/12 | 8/12 |
+### Benchmark results
 
-The fresh set is neither independent nor representative. The new rule still missed paraphrases about teams, farms and sleep. It suggested a numerical comparison in an unrelated passage about a gallery. Always read the source. Compare the prior rule using scoring.js from commit 2ee4408 in a separate checkout with the current evaluation script.
+Both systems receive the same text in the same order. Each cell counts cases where a labelled sentence appeared first or within up to three displayed suggestions. The denominator includes answerable cases where the app returned nothing. Source order takes the first one or three sentences. The previous release is [b8f5087](https://github.com/deveshreddyp/paperlens-coach/tree/b8f5087759b19c7e5e6f93b8c630ea530bec1cc7).
+
+| Set | Answerable | Source order, first / top 3 | Previous, first / top 3 | Current, first / top 3 |
+|---|---:|---:|---:|---:|
+| SciFact development, claim and abstract pairs | 209 | 12 / 55 | 103 / 170 | **135 / 186** |
+| WikiQA test, questions | 243 | 112 / 191 | 106 / 188 | **147 / 203** |
+| WikiQA development, cleaned answerable subset | 126 | 66 / 100 | 58 / 96 | **81 / 104** |
+
+For SciFact, all sentences from at least one complete annotated rationale appeared within the first three in 182/209 pairs, up from 161. A hit can be a contradiction. The task supplies an abstract. It does not test finding the paper, inferring truth or improving learning. The 300 development claims produce 323 pairs because some cite multiple papers. For claims with evidence, we use every annotated document. Otherwise we use every cited document. We join sentences with newlines, use the actual app ranking and map each suggestion to a unique containing sentence. Ambiguous snippets receive no credit. WikiQA evaluates a separate question-answering task.
+
+**Failure mode.** Among pairs with no labelled evidence, PaperLens suggested text for 98/114 SciFact pairs and 350/390 WikiQA test questions. The previous version did so for 110 and 379. Abstention also hid evidence on 1 and 9 answerable inputs, respectively. Weak suggestions count in all results. Do not treat retrieval as proof of support or use it for grading.
+
+The comparison sets were inspected during development. The models were fit on separate training data. We excluded groups sharing a document ID, exact sentence or lowercased query with the evaluation data in the same corpus. This leaves 590 claim groups and 2,020 question groups. No independent classroom trial has been conducted.
+
+Run `node test.js` and `node evaluate.js`. The latter checks 18 practice cases and two sets of 12 hand-written probes including two abstentions. All 42 now pass. All were available during development, including the set originally named “fresh”.
+
+### Reproduce the rankers
+
+For claims of up to four source sentences, use direct overlap, variants, numbers and result cues. Longer claims and questions use separate models trained on human annotations. Gradient-boosted trees score each sentence. A pairwise logistic model learns which sentence to prefer within a document. Features include term frequency, numerical matches, character sequences, result headings, neighbouring matches and sentence position. The combination adds 0.75 times the preference score and downweights explicit aims in longer claims. Grouped training folds set a permissive cutoff before reranking. No shared topic also triggers abstention. A low tree score, indirect match or tentative wording can trigger a warning. Scores are uncalibrated.
+
+Place these files in one local data directory, outside the public site. The repository includes only derived parameters and scripts.
+
+- [SciFact](https://github.com/allenai/scifact), Wadden et al. (2020), [data mirror](https://github.com/ZhiweiZhang97/ARSJointModel/tree/267b1ba4b277d896e414f19518c0248f64c7534a/data). Use `corpus.jsonl`, `claims_train.jsonl` and `claims_dev.jsonl`. Claims and annotations CC BY 4.0, S2ORC abstracts ODC-By 1.0. [Licences](https://github.com/allenai/scifact/blob/master/LICENSE.md).
+- [Microsoft WikiQA](https://www.microsoft.com/en-us/download/details.aspx?id=52419), Yang, Yih and Meek (2015). Rename the [seven-column train and test files](https://github.com/NicholasChoong/Reading-Comprehension-with-Attention) to `wiki-train.tsv` and `wiki-test.tsv`. Save the [three-column dev subset](https://github.com/sid7954/WikiQA/blob/master/dev.tsv) as `wiki-fresh.tsv`.
+
+Run these commands from the repository root with Node 20+ and Python with NumPy and scikit-learn 1.8.0. The browser and comparison scripts need no Python installation. The final three commands are optional for retraining.
+
+```sh
+git show b8f5087:scoring.js > /tmp/previous-paperlens.js
+node compare.js /path/to/data /tmp/previous-paperlens.js
+node benchmark.js /path/to/data/wiki-test.tsv
+node datasets.js /path/to/data > /tmp/feature-rows.json
+python train.py < /tmp/feature-rows.json > /tmp/trees.js
+python pairwise.py /tmp/trees.js < /tmp/feature-rows.json > weights.js
+```
 
 ## Simulation, not classroom evidence
 
@@ -67,16 +97,3 @@ Open **Pilot** and switch between three response strategies. The same 40 fiction
 Across the 17 independent cases, 50 of the 68 possible flags are absent. Because blank boxes can earn points, session reviews, progress and faculty reports now separate errors caught from false alarms. No simulated data enters student history or faculty imports.
 
 Run `node classroom.js > synthetic.csv` to reproduce the rows. Seed 476. Each profile has a uniform 0.5 to 0.9 probability of choosing the correct verdict and evidence, with random selection between the two alternatives on a miss. Mixed responses use the same probability for catching each error and 0.1 for a false alarm. No intervention effect is modelled here.
-
-### External stress test of sentence selection
-
-[Microsoft WikiQA](https://www.microsoft.com/en-us/download/details.aspx?id=52419) (Yang, Yih and Meek, 2015) pairs real questions with human-labelled Wikipedia sentences. It is a different task from testing support for a claim. It helps check whether the tool overemphasises word matches. The ranking rules were frozen at commit 1235e98 before this test.
-
-Run `node benchmark.js /path/to/WikiQA-test.tsv` using the original seven-column format. [Test file used](https://github.com/NicholasChoong/Reading-Comprehension-with-Attention/blob/master/WikiQA-test.tsv), Git blob 296195da7def722b9f76070848180d2687a1fc68. All 6,165 rows, grouped by 633 question IDs. The question stands in for the claim. Candidates are joined by newlines in original order. A returned fragment counts when it maps uniquely to an answer-bearing candidate. Ambiguous fragments count as misses.
-
-| Among 243 questions with a labelled answer | First hit | Hit within first three |
-|---|---:|---:|
-| PaperLens suggestions | 106 | 188 |
-| Original sentence order | 112 | 191 |
-
-For 379 of the 390 remaining questions, the tool suggested text even though no sentence was labelled as an answer. Shared wording does not establish support. The reading view asks the writer to consider conflicting or insufficient evidence. The suggestions are reading prompts. These results do not establish learning gains or plagiarism detection performance.

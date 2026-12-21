@@ -22,7 +22,7 @@ for(const {q,rows} of groups.values()){
  any++
  // A fragment only counts if it maps unambiguously to a single candidate.
  const flags=chosen.map(x=>{
-  const target=rows.filter(r=>r.s.split(/(?<=[.!?])\s+/).includes(x.s))
+  const target=rows.filter(r=>x.s&&r.s.includes(x.s))
   if(target.length!==1){ambiguous++;return false}
   return !!target[0].label
  })

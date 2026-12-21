@@ -44,41 +44,72 @@ function recommend(rows){
  const rank=cases.map((c,i)=>({i,value:(c.errors.reduce((s,j)=>s+miss[j+2],0)+miss[0]*(c.answer===1)+miss[1])/(1+seen[i])-seen[i]*2-(recent.slice(-3).some(r=>r.id===i)?100:0)}))
  return rank.slice(3).sort((a,b)=>b.value-a.value||a.i-b.i).slice(0,3).map(x=>x.i)
 }
-// Prefer observed comparisons over predictions and study aims. No truth label.
+// Keep the original source offsets so writers can inspect the surrounding text.
+const rankTools=typeof module==='undefined'?retrieval:require('./retrieval')
+const learned=typeof module==='undefined'?rankingWeights:require('./weights')
+function splitText(text){
+ const chunks=[]
+ let start=0
+ function emit(end){
+  const raw=text.slice(start,end),s=raw.trim()
+  if(s)chunks.push({s,start:start+raw.indexOf(s)})
+ }
+ for(const m of text.matchAll(/\n+|(?<=[.!?])[^\S\n]+/g)){
+  if(!m[0].includes('\n')&&/(?:\b(?:e\.g|i\.e|dr|prof|mr|mrs|fig|vs|et al)|\b[A-Z])\.$/i.test(text.slice(Math.max(0,m.index-12),m.index)))continue
+  emit(m.index)
+  start=m.index+m[0].length
+ }
+ emit(text.length)
+ return chunks
+}
 function inspect(source,claim){
- const stems=s=>new Set((s.toLowerCase().match(/[a-z]{4,}/g)||[]).map(w=>w.slice(0,5)))
- const roots=stems(claim)
- const quantitative=/\d|\b(half|double[ds]?|more|higher|fewer|less|most|all|every|twice)\b/i.test(claim)
- const tentative=/\b(plan(s|ned)?|hypothe\w+|propos\w+|aim(s|ed)?|target|designed|whether|predict\w+|forecast\w+|expected|hoped|intended)\b/i
- const observation=/\b(measured|reported|only|unchanged|observed|recorded|remained|stayed|identical|rose|fell|decreased|increased|averaged|scored|ran|doubled|showed|found|grew|recruited)\b/i
- const num=/\d|\b(one|two|three|four|five|six|seven|eight|nine|ten|twelve|twenty|half|doubled)\b/i
- const words=s=>new Set(s.toLowerCase().match(/[\p{L}]{3,}|\d+(?:\.\d+)?%?/gu)?.filter(w=>!['the','that','and','with','was','were','for','from','this','are','has','had'].includes(w))||[])
- const keys=words(claim)
- const spans=source.split(/(?<=[.!?])\s+|\n+/).filter(s=>s.trim()).map(s=>{
- const matches=[...words(s)].filter(w=>keys.has(w))
- const related=[...stems(s)].filter(w=>roots.has(w)).length
- const strength=Math.min(matches.length,4)+.35*Math.min(related,3)+(observation.test(s)?1.7:0)+(quantitative&&num.test(s)?1.35:0)-(tentative.test(s)?5:0)
- return {s,matches,strength,related}
- }).sort((a,b)=>b.strength-a.strength)
- // Never suggest a completely unrelated sentence on the basis of numbers alone.
- const viable=spans.filter(a=>a.matches.length||a.related)
- // For short extracts a comparison often follows the sentence naming the topic.
- // Label rather than hide such candidates when the terms differ.
- if(quantitative && spans.length<=4){
- for(const a of spans){
- if(!viable.includes(a)&&!tentative.test(a.s)&&num.test(a.s)&&
- (a.s.match(/\d+(?:\.\d+)?|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/gi)||[]).length>=2){
- a.indirect=true;viable.push(a)
+ const chunks=splitText(source)
+ const question=rankTools.isQuestion(claim)
+ const model=question?learned.question:learned.claim
+ const rows=rankTools.features(claim,chunks.map(c=>c.s))
+ const short=!question&&rows.length<=4
+ const quantitative=rankTools.quantitative.test(claim)
+ // Short passages can express duration as a time unit, or change a noun into a verb.
+ if(short){
+  const query=rankTools.tokens(claim)
+  const prefix=w=>w.length>=7?w.slice(0,6):w
+  const forms=new Set(query.map(prefix))
+  for(const r of rows){
+   const cognate=r.words.some(w=>forms.has(prefix(w))&&w.length>=7)
+   const duration=/\b(?:duration|runtime|lifetime|longevity)\b/i.test(claim)&&/\b(?:seconds?|minutes?|hours?|days?|years?)\b/i.test(r.s)
+   if(!r.topic&&(cognate||duration)){r.topic=1;r.related=Math.max(1,r.related)}
+  }
  }
+ const topical=rows.some(r=>r.topic>0)
+ const candidates=[]
+ for(const a of rows){
+  const {s,i,topic,related,aim,result,hasNum,matches}=a
+  const comparison=/\b(?:from|versus|vs|compared|between|averaged|higher|lower|fell|rose|went|followed)\b/i.test(s)
+  const indirect=!topic&&topical&&quantitative&&hasNum&&comparison&&!aim&&short
+  const strength=short?
+   Math.min(related,4)+.4*Math.min(matches.length,3)+.4*topic+(result?1.9:0)+
+   (quantitative&&hasNum?1.65:0)+(comparison&&hasNum?1.65:0)+(a.numeric ? .75 : 0)-(aim?6:0)
+   :rankTools.predict(model.trees,a.base)
+  if(!topical||short&&!topic&&!indirect)continue
+  const reasons=[]
+  if(topic)reasons.push(matches.length?'shared terms':'related wording')
+  if(result)reasons.push('result language')
+  if(hasNum&&quantitative)reasons.push('quantities to check')
+  if(aim)reasons.push('possible aim or prediction')
+  if(!topic)reasons.push('context only')
+  const preference=short?0:a.base.reduce((total,v,k)=>total+v*model.pair[k],0)
+  const objective=!question&&!short&&/^(?:objective|purpose|aims?)\b|\b(?:aimed to|hypothesized that|test whether|designed to)\b/i.test(s)
+  candidates.push({s,i,start:chunks[i].start,matches,related:topic?related:0,indirect:!topic,
+   strength:strength+.75*preference-(objective?3:0),confidence:strength,weak:!topic||aim||(!short&&strength<1),reasons})
  }
- viable.sort((a,b)=>b.strength-a.strength)
- }
- if(viable.length)spans.splice(0,spans.length,...viable)
- if(!spans.length)spans.push({s:'',matches:[],related:0})
- const best=spans[0],warnings=[]
+ candidates.sort((a,b)=>b.strength-a.strength||a.i-b.i)
+ if(!short&&!candidates.some(a=>a.confidence>=model.cutoff))candidates.length=0
+ const best=candidates[0]||{s:'',matches:[],related:0},warnings=[]
+ const keys=new Set(rankTools.tokens(claim))
  const rules=[[/\b(all|every|everyone|always|never|universally)\b/gi,'Scope · Does the sample cover everyone named?'],[/\b(causes?|caused|raises?|leads? to|prevents?|guarantees?|results? in|makes?|improves?|boosts?|ensures?)\b/gi,'Causality · What rules out other explanations?'],[/\d+(?:\.\d+)?%?/g,'Units · Check the denominator, baseline and units.'],[/\b(no|not|none|without|never|cannot)\b/gi,'Direction · Does the passage support this negative statement?']]
  for(const [pattern,tip] of rules){const hits=claim.match(pattern);if(hits)warnings.push({hits,tip})}
- const novel=[...keys].filter(w=>!words(best?.s||'').has(w)).slice(0,8)
- return {best,warnings,novel,alternatives:spans.slice(1,3).filter(a=>a.matches.length||a.related)}
+ const present=new Set(rankTools.tokens(best.s))
+ const novel=[...keys].filter(w=>!present.has(w)).slice(0,8)
+ return {best,warnings,novel,alternatives:candidates.slice(1,3)}
 }
 if(typeof module!=='undefined')Object.assign(module.exports,{recommend,inspect,cases,extraLessons})

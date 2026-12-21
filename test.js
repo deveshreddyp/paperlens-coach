@@ -31,3 +31,21 @@ assert.equal(classroom.summary([{id:2,checks:Array(6).fill(true)}]).recall,null)
 assert.deepEqual(mixed,classroom.simulate('mixed'))
 assert.ok(mixed.every((r,i)=>r.id>0&&r.checks.slice(0,2).every((x,j)=>x===blank[i].checks[j]&&x===all[i].checks[j])))
 console.log('Synthetic classroom comparisons and empty denominators passed')
+const source='   Dr. Rao assessed progress. The chemistry course aimed to increase attendance. Attendance remained at 68.5% in the chemistry course.   '
+const res=inspect(source,'Chemistry course attendance increased.')
+assert.equal(res.best.s,'Attendance remained at 68.5% in the chemistry course.')
+assert.equal(source.slice(res.best.start,res.best.start+res.best.s.length),res.best.s)
+assert.equal(inspect('Sales rose from 50 to 70. The gallery opened.','Tuition fell by 8%.').best.s,'')
+assert.equal(inspect('','').best.s,'')
+assert.equal(inspect('Shipment numbers fell in April.','').best.s,'')
+for(const query of ['What happened to library visits?', 'Library visits increased over the term.']){
+ const passage='The library opens on Tuesdays. Staff tracked library visits. Volunteers helped. More books arrived. Library visits increased from 40 to 60. The library remained open.'
+ const {best,alternatives}=inspect(passage,query)
+ assert.ok(best.s)
+ assert.ok(alternatives.length<=2)
+ for(const a of [best,...alternatives]){
+  assert.equal(passage.slice(a.start,a.start+a.s.length),a.s)
+  assert.ok(Number.isFinite(a.strength))
+ }
+}
+console.log('Rankers, source offsets, decimals and abstention passed')
