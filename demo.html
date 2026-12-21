@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PaperLens · Two-minute demo</title>
+<meta name="description" content="Watch Devesh demonstrate how to test a claim against a study, compare evidence and revise the claim.">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f6f0;color:#143b33;font:16px/1.5 system-ui}main{width:min(1100px,92%);margin:auto;padding-bottom:48px}nav,header,.chapters{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}nav{padding:15px 0;border-bottom:1px solid #ccd7ce}nav b{font:700 26px Georgia}a{color:#195349}nav a{text-decoration:none;background:#153e36;border-radius:9px;padding:9px 16px;color:white;font-weight:600}header{margin:19px 0 15px}h1{font:normal clamp(26px,3.4vw,40px)/1.18 Georgia;margin:0}small{font-weight:650;color:#953d22}video{width:100%;max-height:70vh;display:block;aspect-ratio:16/9;background:#0c2c27;border-radius:16px}.chapters{margin:14px 0 21px;justify-content:start;gap:8px}button{border:1px solid #c9dbcf;background:#fff;color:#164b40;font:600 14px system-ui;cursor:pointer;padding:10px 12px;border-radius:8px}button:hover,button[aria-current=true]{background:#ffe5b5;border-color:#d69b4c}button:focus-visible,a:focus-visible{outline:3px solid #b64f2a}details{background:white;padding:16px 22px;border-radius:10px}p{max-width:79ch}summary{cursor:pointer;font-weight:650}footer{font-size:14px;margin:22px 0;color:#4a6459}
+</style>
+<main>
+<nav><b>PaperLens</b><a href="./">Try the lab →</a></nav>
+<header><h1>Can your source support that claim?</h1><small>ConstructEd 2026 &nbsp; / &nbsp; 1 min 59 sec</small></header>
+<video controls playsinline preload="metadata" aria-label="PaperLens walkthrough narrated by Devesh Reddy Pusalapati" poster="demo-cover.jpg" src="paperlens-demo.mp4">Your browser cannot play this video. <a href="paperlens-demo.mp4">Open the MP4</a>.</video>
+<div class="chapters" aria-label="Jump to a chapter">
+<button data-sec="0">0:00 The problem</button>
+<button data-sec="26">0:26 Practice</button>
+<button data-sec="63">1:03 Evidence switch</button>
+<button data-sec="73">1:13 Check a claim</button>
+<button data-sec="87.8">1:28 Simulation</button>
+<button data-sec="94.4">1:34 Benchmarks</button>
+</div>
+<details><summary>Read the walkthrough</summary>
+<p>Hi, I’m Devesh Reddy, and this is PaperLens. Can a student cite a genuine research paper and still make a completely incorrect claim? An assignment can have proper citations, original wording and a low similarity score while misunderstanding the research.</p>
+<p><b>Practice.</b> Volunteers at one college scored eight points higher on average. A student claims that the lab improves every student’s performance by eight percent. Who chose to attend? Who was measured? Which units are correct? The learner chooses evidence, gives a verdict, flags the problems and rewrites the claim before seeing feedback. They can review their reasoning and download notes.</p>
+<p><b>Evidence switch.</b> Two fictional studies report attendance of 80% and 65%. In one, students chose whether to receive reminders. In the other, the researchers randomly assigned reminders. A confident but incorrect choice prompts an explanation of why the study design matters.</p>
+<p><b>Check a claim.</b> PaperLens grew from collaborative research in academic integrity and citation analysis. It ranks sentences locally and shows the original context. In the example, the gap is 15 percentage points. Self-selection makes the causal claim questionable.</p>
+<p><b>Simulation.</b> Across 680 simulated responses, leaving all error boxes blank still earned 72.1% of checks while missing all 720 errors. The dashboard now separates errors caught and false alarms.</p>
+<p><b>Evaluation.</b> The first three suggestions included a labelled sentence in 186 of 209 answerable SciFact pairs and 203 of 243 answerable WikiQA questions. PaperLens still suggested a passage for 98 of 114 SciFact pairs with no labelled evidence. The classroom pilot is a proposal. No student learning outcome has been measured.</p>
+<p>Instructors can review voluntarily shared score exports locally. Our goal is to help students develop critical thinking, responsible research habits and independent reasoning.</p>
+</details>
+<footer>Narrated by Devesh Reddy Pusalapati · Captions included · <a href="paperlens-demo.mp4">Open video directly</a> · <a href="https://github.com/deveshreddyp/paperlens-coach#evidence-retrieval">Methods and results</a></footer>
+</main>
+<script>
+const film=document.querySelector('video'),chapters=[...document.querySelectorAll('[data-sec]')]
+function update(){const current=chapters.filter(b=>+b.dataset.sec<=film.currentTime).pop();for(const b of chapters)b.setAttribute('aria-current',String(b===current))}
+film.ontimeupdate=update
+for(const b of chapters)b.onclick=()=>{film.currentTime=+b.dataset.sec;film.play().catch(()=>film.focus());update()}
+update()
+</script></html>

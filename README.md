@@ -2,6 +2,8 @@
 
 Can a real citation support the wrong claim? This independent teaching prototype for ConstructEd 2026 lets students test a claim against a short passage, explain a revision, then try two new cases without hints.
 
+[Watch the 1 min 59 sec demo with chapters and captions](https://deveshreddyp.github.io/paperlens-coach/demo.html) · [Open the lab](https://deveshreddyp.github.io/paperlens-coach/)
+
 ## Try it locally
 
 With Node 20 or later, run `node server.js` and open http://localhost:3000. No dependencies, credentials or database. Run `node test.js` to test scoring.
