@@ -1,0 +1,86 @@
+const tips=['Compare the entire sentence with the source. Is part of it still defensible?','Look at the gold sentence. It contains the measurement or comparison you need.','Check whether the claim expands the population beyond the sample.','Separate a difference between groups from the effect of an intervention.','Check points, percentages, denominators and averages.','Check whether the source measured the outcome the claim names.']
+const key='paperlens.practice.v2'
+const valid=r=>r&&Number.isInteger(r.id)&&!!cases[r.id]&&Array.isArray(r.checks)&&r.checks.length===6&&r.checks.every(b=>typeof b==='boolean')
+let historyRows=[],persistent=true,imports=[]
+try{const items=JSON.parse(localStorage.getItem(key)||'[]');historyRows=items.filter(valid).slice(-300)}catch{persistent=false}
+function remember(id,checks){
+ historyRows=[...historyRows,{id,checks}].slice(-300)
+ try{localStorage.setItem(key,JSON.stringify(historyRows))}catch{persistent=false}
+}
+const names=['Practice','Case library','Check a claim','My progress','Faculty','Pilot']
+const counts=rows=>skills.map((_,i)=>rows.reduce((n,r)=>n+Number(r.checks[i]),0))
+function reasonForSet(){
+ if(!historyRows.length)return 'Start with three new examples. Later rounds use your last 12 attempts.'
+ const recent=historyRows.slice(-12), totals=counts(recent)
+ return Math.min(...totals)===recent.length?'All recent checks matched. Try a new mix.':'Focus on '+skills[totals.indexOf(Math.min(...totals))].toLowerCase()+'. The next round favours previously missed categories and less familiar cases.'
+}
+function startSet(set){
+ if(busy)return
+ if($('#draft')&&($('#draft').value||$('#reason').value||results.length)&&!confirm('Start a different round? Unsaved writing will be cleared.'))return
+ queue=set;results=[];pos=0;render();showTab(0)
+}
+function bars(rows){
+ if(!rows.length)return '<p>Complete a case to see results here.</p>'
+ return counts(rows).map((n,i)=>'<div class="metric"><div class="row"><b>'+skills[i]+'</b><span>'+n+' / '+rows.length+' correct</span></div><progress aria-label="'+skills[i]+'" max="'+rows.length+'" value="'+n+'"></progress></div>').join('')
+}
+function showTab(index){
+ const o=$('#other')
+ $('#lab').hidden=index!==0;$('#custom').hidden=index!==2;o.hidden=index===0||index===2
+ $('#tabs').innerHTML=names.map((n,i)=>'<button data-tab="'+i+'" class="'+(i===index?'active':'')+'" '+(i===index?'aria-current="page"':'')+'>'+n+'</button>').join('')
+ window.scrollTo(0,0)
+ if(index===1){
+ o.innerHTML='<span class="tag">18 fictional cases · 6 rounds</span><h1>Choose your next challenge</h1><p>'+reasonForSet()+'</p><button class="primary" id="smart">Start a recommended round →</button><div class="tiles">'+lessons.map(([title],i)=>'<button data-round="'+Math.floor(i/3)+'"><small class="tag">Round '+(1+Math.floor(i/3))+' · '+(historyRows.some(r=>r.id===i)?'Tried':'New')+'</small>'+title+'</button>').join('')+'</div><p>Each tile opens its three-case round with the selected case first. Round 1 always starts with the guided case.</p>'
+ o.querySelectorAll('[data-round]').forEach((b,i)=>b.onclick=()=>{const a=3*Number(b.dataset.round);startSet(a?[i,...[a,a+1,a+2].filter(j=>j!==i)]:[0,1,2])})
+ $('#smart').onclick=()=>startSet(recommend(historyRows))
+ }
+ if(index===3){
+ const last=historyRows.slice(-12)
+ o.innerHTML='<span class="tag">This browser · '+(persistent?'Last 300 attempts':'Temporary session')+'</span><h1>My progress</h1><div class="grid"><section><h2>'+new Set(historyRows.map(r=>r.id)).size+' of 18 cases tried</h2>'+bars(historyRows)+'<p class="note">Includes guided and repeated attempts. Each skill counts one decision per attempt.</p></section><section class="soft"><h2>Next practice</h2><p>'+reasonForSet()+'</p><button class="primary" id="smart">Start three cases →</button><h3>Recent attempts</h3>'+last.reverse().map(r=>'<p>'+lessons[r.id][0]+' · '+r.checks.filter(Boolean).length+'/6</p>').join('')+'</section></div><p>Export contains case IDs and check results only. Share voluntarily. Clear history on shared devices.</p><div class="row"><button id="export">Export scores</button><button id="clear">Clear saved scores</button></div>'
+ $('#smart').onclick=()=>startSet(recommend(historyRows))
+ $('#export').disabled=!historyRows.length
+ $('#export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({format:'paperlens-v1',rows:historyRows.map(({id,checks})=>({id,checks}))})],{type:'application/json'}));a.download='paperlens-scores.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+ $('#clear').onclick=()=>{if(confirm('Clear all saved scores in this browser?')){historyRows=[];try{localStorage.removeItem(key)}catch{}showTab(3)}}
+ }
+ if(index===4)faculty()
+ if(index===5)o.innerHTML='<span class="tag">Proposed classroom pilot · No results yet</span><h1>Did the lesson transfer?</h1><section><h2>One week, two groups</h2><p>Invite 40 volunteers with instructor approval. Explain that opting out will not affect grades. Keep identities outside the app. Give everyone the same unseen baseline exercise.</p><ol><li>Randomly assign 20 students to guided revision and 20 to equal-time worked examples.</li><li>Use the first practice case for instruction. Do not expose either group to the follow-up items.</li><li>One week later, give two new passages on paper without hints. Alternate passage order.</li><li>Two reviewers unaware of group assignment score population, quantity, causal restraint and evidence justification, one point each.</li></ol><h2>Before looking at results</h2><p>Compare the groups’ average changes from baseline on the four-point rubric. Report missing responses, reviewer disagreement and time spent. A half-point advantage would justify testing at a larger scale. The six app checks measure practice decisions separately.</p><p>Keep passages and writing local. Only share score exports with consent. These practice scores alone cannot establish learning gains.</p></section>'
+}
+$('#tabs').onclick=e=>{if(e.target.dataset.tab!==undefined)showTab(+e.target.dataset.tab)}
+function faculty(){
+ $('#other').innerHTML='<span class="tag">Faculty · Local analysis</span><h1>Where did writers struggle?</h1><section><label for="files">Import voluntary PaperLens score exports</label><p>Choose up to 60 JSON files together. New selections replace the previous set. Files stay in this tab. Use one export per student. Repeated attempts count separately.</p><input type="file" id="files" multiple accept=".json"><p role="status" id="status"></p><button id="remove">Remove imports</button></section><div id="stats"></div>'
+ function display(){
+ const rows=imports.flat(),totals=counts(rows),worst=totals.indexOf(Math.min(...totals))
+ $('#stats').innerHTML=rows.length?'<div class="grid"><section><h2>'+imports.length+' files · '+rows.length+' attempts</h2>'+bars(rows)+'</section><section class="soft"><h2>Teaching focus</h2><p>'+(totals[worst]===rows.length?'All decisions matched. Try a fresh passage.':skills[worst]+' · '+(rows.length-totals[worst])+' missed. '+tips[worst])+'</p><h3>Cases with most missed checks</h3>'+lessons.map(([title],i)=>[title,rows.filter(r=>r.id===i).reduce((n,r)=>n+r.checks.filter(v=>!v).length,0)]).filter(a=>a[1]).sort((a,b)=>b[1]-a[1]).slice(0,4).map(a=>'<p>'+a[0]+' · '+a[1]+'</p>').join('')+'</section></div>':'<p>No imported scores. This dashboard contains no sample students.</p>'
+ }
+ display()
+ $('#remove').onclick=()=>{imports=[];faculty()}
+ $('#files').onchange=async e=>{
+ const input=e.target,files=[...input.files],next=[];input.disabled=true
+ for(const f of files.slice(0,60))try{if(f.size>100000)continue;const data=JSON.parse(await f.text());if(data.format==='paperlens-v1'&&Array.isArray(data.rows)&&data.rows.length&&data.rows.length<=300&&data.rows.every(valid))next.push(data.rows.map(({id,checks})=>({id,checks})))}catch{}
+ if(!input.isConnected)return
+ imports=next;input.disabled=false;$('#status').textContent=next.length+' files accepted, '+(files.length-next.length)+' skipped.';display()
+ }
+}
+$('#custom').innerHTML=`<span class="tag">Private workspace · English text</span><h1>Check a claim</h1><p>Paste an excerpt and one sentence you want to test. Everything here runs locally. Word overlap is a reading aid, not a fact check.</p><div class="grid"><section><label for="sourceText">Source excerpt</label><textarea id="sourceText" maxlength="16000" placeholder="Paste up to 16,000 characters"></textarea><label for="claimText">Claim</label><textarea id="claimText" maxlength="900" placeholder="What do you think the source shows?"></textarea><button id="scan" class="primary">Find evidence →</button><div class="row" style="margin-top:12px"><button id="example">Load example</button><button id="wipe">Clear text</button></div></section><section id="findings" aria-live="polite" class="soft"><h2>Reading notes</h2>Check which words overlap, what the claim adds and whether the units agree.</section></div>`
+function highlight(el,s,hits){
+ const match=new Set(hits.map(w=>w.toLowerCase()))
+ for(const part of s.split(/([\p{L}]+|\d+(?:\.\d+)?%?)/gu)){
+ const node=document.createElement(match.has(part.toLowerCase())?'mark':'span')
+ node.textContent=part;el.append(node)
+ }
+}
+$('#scan').onclick=()=>{
+ const source=$('#sourceText').value.trim(),claim=$('#claimText').value.trim(),o=$('#findings')
+ if(!source||!claim){o.textContent='Enter both a source and a claim.';return}
+ const {best,warnings,novel}=inspect(source,claim)
+ o.innerHTML='<small class="tag">Closest sentence by word overlap</small><p id="match"></p><h2>Review your claim</h2><p id="marked"></p><p id="newWords"></p><ul>'+warnings.map(w=>'<li>'+w.tip+'</li>').join('')+'</ul><p>Could the same evidence support a different explanation? Check context in the full passage.</p><label for="rewrite">Revise in your own words</label><textarea id="rewrite"></textarea>'
+ if(best.matches.length)highlight($('#match'),best.s,best.matches)
+ else $('#match').textContent='No shared keywords. Check for paraphrases or missing evidence.'
+ highlight($('#marked'),claim,warnings.flatMap(w=>w.hits).flatMap(s=>s.split(' ')))
+ $('#newWords').textContent=novel.length?'Terms to verify against the source: '+novel.join(', '):'Shared wording alone does not prove support.'
+ o.scrollIntoView({block:'nearest'})
+}
+$('#example').onclick=()=>{$('#sourceText').value=lessons[0][2].join(' ');$('#claimText').value=lessons[0][1];$('#scan').click()}
+$('#wipe').onclick=()=>{$('#sourceText').value='';$('#claimText').value='';$('#findings').textContent='Workspace cleared.'}
+for(const el of [$('#sourceText'),$('#claimText')])el.oninput=()=>{$('#findings').textContent='Run the check to update your notes.'}
+showTab(0)
+render()

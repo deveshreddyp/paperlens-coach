@@ -7,7 +7,7 @@ http.createServer(async (req,res)=>{
   req.body=raw?JSON.parse(raw):null}catch{return res.writeHead(400).end()}
   return check(req,res)
  }
- if(!['/','/index.html','/scoring.js'].includes(url))return res.writeHead(404).end()
+ if(!['/','/index.html','/scoring.js','/coach.js'].includes(url))return res.writeHead(404).end()
  res.setHeader('Content-Type',url.endsWith('.js')?'text/javascript':'text/html; charset=utf-8')
  res.end(fs.readFileSync(__dirname+(url==='/'?'/index.html':url)))
 }).listen(process.env.PORT||3000)
