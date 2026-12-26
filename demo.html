@@ -19,6 +19,24 @@
 <button data-sec="87.8">1:28 Simulation</button>
 <button data-sec="94.4">1:34 Benchmarks</button>
 </div>
+<section style="background:#fff;border:1px solid #d8dfd7;padding:20px;border-radius:16px;margin:18px 0">
+<small>Try the comparison from the video</small>
+<h2 style="margin:6px 0">Is eight points the same as 8%?</h2>
+<label for="baseline">Hypothetical starting score out of 100</label>
+<input type="range" id="baseline" min="20" max="90" step="5" value="50" style="width:100%;accent-color:#195349">
+<output id="comparison" for="baseline" style="display:block;font-weight:650"></output>
+<p>The study never gave a starting score. Without it, we cannot calculate the percentage increase. Volunteers also chose to attend, so the gap alone cannot establish cause.</p>
+<a href="./">Try the case and revise after feedback →</a>
+</section>
+<script>
+const baseline=document.getElementById('baseline')
+function compareGap(){
+ const n=Number(baseline.value)
+ document.getElementById('comparison').textContent='From '+n+', eight points gives '+(n+8)+'. An 8% increase gives '+Number((n*1.08).toFixed(2))+'.'
+}
+baseline.oninput=compareGap
+compareGap()
+</script>
 <details><summary>Read the walkthrough</summary>
 <p>Hi, I’m Devesh Reddy, and this is PaperLens. Can a student cite a genuine research paper and still make a completely incorrect claim? An assignment can have proper citations, original wording and a low similarity score while misunderstanding the research.</p>
 <p><b>Practice.</b> Volunteers at one college scored eight points higher on average. A student claims that the lab improves every student’s performance by eight percent. Who chose to attend? Who was measured? Which units are correct? The learner chooses evidence, gives a verdict, flags the problems and rewrites the claim before seeing feedback. They can review their reasoning and download notes.</p>
