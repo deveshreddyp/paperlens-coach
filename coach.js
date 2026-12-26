@@ -16,7 +16,7 @@ function reasonForSet(){
 }
 function startSet(set){
  if(busy)return
- if($('#draft')&&($('#draft').value||$('#reason').value||results.length)&&!confirm('Start a different round? Unsaved writing will be cleared.'))return
+ if((results.length||$('#draft')?.value||$('#reason')?.value)&&!confirm('Start a different round? Unsaved writing will be cleared.'))return
  queue=set;results=[];pos=0;render();showTab(0)
 }
 function bars(rows){
@@ -213,4 +213,35 @@ function retrievalNotes(){
  panel.style.marginTop='18px'
  panel.innerHTML='<span class="tag">Software evaluation · public examples</span><h2>How often is the right sentence visible?</h2><p>On 209 SciFact claim and abstract pairs with labelled evidence, the first suggestion matched in <b>135 cases</b>. At least one of the first three matched in <b>186 cases</b>. The previous version matched 103 and 170 respectively.</p><p>In 98 of 114 pairs without labelled evidence, the tool still offered a passage. A sentence can share the topic while leaving the claim unanswered.</p><p class="note">These development benchmarks measure sentence selection. A match can support or contradict the claim. Student learning remains untested.</p><a href="https://github.com/deveshreddyp/paperlens-coach#evidence-retrieval">Compare both benchmarks and methods</a>'
  $('#other').append(panel)
+}
+
+
+// A hypothetical comparison, separate from the case score and student data.
+function unitExperiment(host){
+ host.innerHTML=`<div id="units"><small class="tag">Try it · Points or percent?</small>
+ <h2>What would 8% look like?</h2>
+ <p>The study gives a gap of eight points but no baseline. Try a hypothetical score out of 100.</p>
+ <label for="baseScore">Comparison group average · <span id="baseValue"></span></label>
+ <input id="baseScore" type="range" min="20" max="90" value="50" step="5">
+ <output for="baseScore" id="mathResult"></output>
+ <p class="note">Eight points higher · <strong id="pointsValue"></strong></p>
+ <div class="track" aria-hidden="true"><span></span><i></i></div>
+ <p class="note">Eight percent higher · <strong id="percentValue"></strong></p>
+ <div class="track" aria-hidden="true"><span></span><i></i></div>
+ <p class="note">Change the baseline. The point gap stays fixed. The relative difference changes. Neither comparison establishes cause.</p></div>`
+ const slider=host.querySelector('input')
+ const fmt=n=>String(Number(n.toFixed(2)))
+ function draw(){
+  const base=Number(slider.value)
+  $('#baseValue').textContent=base
+  $('#pointsValue').textContent=base+8
+  $('#percentValue').textContent=fmt(base*1.08)
+  $('#mathResult').textContent='8 ÷ '+base+' × 100 = '+fmt(800/base)+'% higher'
+  host.querySelectorAll('.track').forEach((bar,i)=>{
+   bar.firstElementChild.style.width=base+'%'
+   bar.lastElementChild.style.width=(i?base*0.08:8)+'%'
+  })
+ }
+ slider.oninput=draw
+ draw()
 }

@@ -4,6 +4,12 @@ Can a real citation support the wrong claim? This independent teaching prototype
 
 [Watch the 1 min 59 sec demo with chapters and captions](https://deveshreddyp.github.io/paperlens-coach/demo.html) · [Open the lab](https://deveshreddyp.github.io/paperlens-coach/)
 
+## A 60-second walkthrough
+
+Open **Practice** and select the sentence about the 28 volunteers. Choose your verdict, flag any changes, and write a revision and a reason. After checking, move the baseline slider from 50 to 80. The same eight-point gap goes from 16% to 10% relative to those hypothetical scores. The original study gives neither baseline.
+
+Open **Revise after feedback** and try a second draft. Finish the three cases and download your notes to compare both versions with the source sentence. The original six checks stay fixed. Drafts are held in memory until the session ends or the page reloads. Only the downloaded notes contain your writing. This exercise has not been evaluated with students.
+
 ## Try it locally
 
 With Node 20 or later, run `node server.js` and open http://localhost:3000. No dependencies, credentials or database. Run `node test.js` to test scoring.

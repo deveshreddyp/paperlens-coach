@@ -7,6 +7,12 @@
 button.primary:disabled{opacity:.55}.tiles button{font-size:16px;line-height:1.6} .tabs button{padding:10px 12px} .tabs button:last-child:not(.active){background:#ffe5bb;color:#66371a}@media(max-width:600px){.tabs button:last-child{grid-column:1/-1}.tabs button{padding:9px 1px}}
 .passage{padding:15px 0;border-bottom:1px solid #b9cec4}.passage button{border:1px solid #b9cec4;background:#fff;padding:7px 11px}.passage p{margin-bottom:9px}.passage small{display:block;color:#457162;font-size:11px}.passage .note{font-size:13px}.passage:first-child{padding-top:2px}#findings h2{margin-top:22px}#sourceText:focus{outline:3px solid #c38535}#sourceText::selection{background:#ffe29d;color:#203d35}
 .links{display:flex;align-items:center;gap:15px}.links a{color:#18493e;font-size:14px;font-weight:650;text-underline-offset:4px}@media(max-width:540px){.links{gap:8px}.links a,.links button{font-size:12px}.links button{padding:7px 6px}nav{gap:6px}b.logo{font-size:19px!important;gap:5px}.logo svg{width:27px}}@media(max-width:370px){.links{flex-direction:column;gap:2px}.links button{padding:0;border:none}nav{height:68px}}
+#units{margin:18px 0;background:#fff7e6;border:1px solid #ead4a6;border-radius:14px;padding:16px}
+#units input{display:block;width:100%;accent-color:#18493e;margin:14px 0}
+#units .track{height:12px;border-radius:4px;overflow:hidden;background:#e6dfce;display:flex;margin:6px 0 12px}
+#units .track span{background:#246453}#units .track i{background:#b95623}
+#units output{display:block;font-weight:650;font-variant-numeric:tabular-nums}
+#units p{margin-bottom:6px}#second{min-height:132px}
 </style>
 <header><nav><b class="logo"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#18493e"/><path d="M9 8h14v18H9zM12 13h8m-8 4h5" stroke="white" fill="none" stroke-width="1.8"/><circle cx="22" cy="21" r="5" fill="#ffcf89" stroke="#18493e"/><path d="M25 25l5 5" stroke="#ffcf89" stroke-width="3"/></svg>PaperLens</b><span class="links"><a href="demo.html">Watch demo</a><button onclick="help.showModal()">How it works</button></span></nav></header>
 <dialog id="help" style="max-width:min(450px,90%);border:none;border-radius:16px;color:inherit;padding:28px"><h2>Read like a reviewer</h2><p>Choose the source sentence that best tests the claim. Decide how much it supports and mark every change in meaning. Write your own version before checking the example.</p><p>Each case scores one verdict, one evidence choice and four checks. Leave all four unchecked if the claim is accurate. Compare your writing yourself. No AI grades your words.</p><form method="dialog"><button>Close</button></form></dialog>
@@ -48,21 +54,33 @@ $('#lab').onclick=async e=>{
  remember(id,r.checks)
  results.push({id,checks:r.checks,title:lessons[id][0],draft,reason,score:r.score,model:r.model,feedback:r.why})
  document.querySelectorAll('[data-key]').forEach(el=>el.disabled=true)
- $('#panel').innerHTML=`<small class="tag">${mode} · ${r.score}/6 checks</small><h2>${verdicts[r.answer]}</h2><p>${r.why}</p><p><b>Key evidence</b> · Sentence ${r.evidence+1}</p><p><b>Issues</b> · ${r.errors.map(i=>labels[i]).join(', ')||'None'}</p><b>Your revision</b><p id="mine"></p><div class="good"><b>Compare with one possible answer</b><br>${r.model}</div><p class="note">Did you preserve the group, units and outcome? Your writing is for self-review and does not affect the score.</p><button class="primary" id="advance">${pos===queue.length-1?'Review my session':'Next case'} →</button>`
+ $('#panel').innerHTML=`<small class="tag">${mode} · ${r.score}/6 checks</small><h2>${verdicts[r.answer]}</h2><p>${r.why}</p><p><b>Key evidence</b> · Sentence ${r.evidence+1}</p><p><b>Issues</b> · ${r.errors.map(i=>labels[i]).join(', ')||'None'}</p><b>Your first draft</b><p id="mine"></p><div id="experiment"></div><div class="good"><b>Compare with one possible answer</b><br>${r.model}</div><p class="note">Did you preserve the group, units and outcome? Your writing is for self-review and does not affect the score.</p><details id="revise"><summary>Revise after feedback</summary><p id="prompt"></p><label for="second">Second draft</label><textarea id="second" maxlength="1200"></textarea><p class="note" id="editStatus" role="status">Changes appear in your session notes. Your original score stays the same.</p></details><button class="primary" id="advance">${pos===queue.length-1?'Review my session':'Next case'} →</button>`
  const correct=document.querySelectorAll('[data-key="evidence"]')[r.evidence]
  correct.classList.add('key')
  correct.textContent='Key evidence · '+correct.textContent
  const missed=r.checks.map((ok,j)=>ok?'':tips[j]).filter(Boolean)
  $('#mine').textContent=draft
+ const record=results.at(-1)
+ record.claim=lessons[id][1]
+ record.quote=lessons[id][2][r.evidence]
+ $('#prompt').textContent=missed[0]||'Which words in the evidence justify keeping or changing your draft?'
+ const second=$('#second')
+ second.value=draft
+ second.oninput=()=>{
+  const value=second.value.trim()
+  record.second=value!==draft?value:''
+  $('#editStatus').textContent=record.second?'Second draft added to session notes. Score unchanged.':'Only the first draft will appear in your notes.'
+ }
+ if(id===0)unitExperiment($('#experiment'))
  $('#panel').insertAdjacentHTML('afterbegin',missed.length?'<details open><summary>Review these decisions</summary><ul>'+missed.map(s=>'<li>'+s+'</li>').join('')+'</ul></details>':'<p class="tag">All six decisions match</p>')
  $('#panel').scrollIntoView({block:'start'})
  $('#advance').onclick=()=>{if(++pos<queue.length)render();else finish()}
 }
 function finish(){
  $('#lab').innerHTML=`<span class="tag">Session review</span><h1>${results.slice(queue[0]===0?1:0).reduce((s,r)=>s+r.score,0)} / ${(queue.length-(queue[0]===0?1:0))*6} independent checks</h1>${diagnostics(results.slice(queue[0]===0?1:0))}<p>${queue[0]===0?"Guided practice scored separately.":""} Review your answers before leaving this page.</p><button class="primary" id="more">Start recommended round →</button><p class="note" id="rec"></p><section id="review"></section><div class="row" style="margin:24px 0"><button id="save">Download my notes</button><button id="restart">Practice again ↻</button></div>`
- let notes=results.map(a=>a.title+' · '+a.score+'/6\nMy revision: '+a.draft+'\nMy reason: '+a.reason+'\nFeedback: '+a.feedback+'\nExample: '+a.model).join('\n\n')
+ let notes=results.map(a=>a.title+' · '+a.score+'/6\nClaim: '+a.claim+'\nKey evidence: '+a.quote+'\nFirst draft: '+a.draft+(a.second?'\nSecond draft: '+a.second:'')+'\nMy reason: '+a.reason+'\nFeedback: '+a.feedback+'\nExample: '+a.model).join('\n\n')
  $('#review').textContent=notes;$('#review').style.whiteSpace='pre-wrap';$('#review').style.overflowWrap='anywhere'
  $('#save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([notes],{type:'text/plain'}));a.download='PaperLens-notes.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
  $('#rec').textContent=reasonForSet();$('#more').onclick=()=>startSet(recommend(historyRows));$('#restart').onclick=()=>startSet(queue);window.scrollTo(0,0)
 }
-</script><script src="classroom.js?v=1"></script><script src="coach.js?v=rank1"></script></html>
+</script><script src="classroom.js?v=1"></script><script src="coach.js?v=revision2"></script></html>
