@@ -29,8 +29,10 @@ function showTab(index){
  $('#tabs').innerHTML=names.map((n,i)=>'<button data-tab="'+i+'" class="'+(i===index?'active':'')+'" '+(i===index?'aria-current="page"':'')+'>'+n+'</button>').join('')
  window.scrollTo(0,0)
  if(index===1){
- o.innerHTML='<span class="tag">18 fictional cases · 6 rounds</span><h1>Choose your next challenge</h1><p>'+reasonForSet()+'</p><button class="primary" id="smart">Start a recommended round →</button><div class="tiles">'+lessons.map(([title],i)=>'<button data-round="'+Math.floor(i/3)+'"><small class="tag">Round '+(1+Math.floor(i/3))+' · '+(historyRows.some(r=>r.id===i)?'Tried':'New')+'</small>'+title+'</button>').join('')+'</div><p>Each tile opens its three-case round with the selected case first. Round 1 always starts with the guided case.</p>'
- o.querySelectorAll('[data-round]').forEach((b,i)=>b.onclick=()=>{const a=3*Number(b.dataset.round);startSet(a?[i,...[a,a+1,a+2].filter(j=>j!==i)]:[0,1,2])})
+ o.innerHTML='<span class="tag">18 fictional cases · 6 rounds</span><h1>Choose your next challenge</h1><p>'+reasonForSet()+'</p><button class="primary" id="smart">Start a recommended round →</button><div class="tiles">'+lessons.map(([title],i)=>'<button data-round="'+Math.floor(i/3)+'"><small class="tag">Round '+(1+Math.floor(i/3))+' · '+(historyRows.some(r=>r.id===i)?'Tried':'New')+'</small>'+title+'</button>').join('')+'</div><p>Each tile opens the selected case first. In round 1, choose The optional lab for guidance or either other case for a two-case independent round.</p>'
+ o.querySelectorAll('[data-round]').forEach((b,i)=>b.onclick=()=>{const a=3*Number(b.dataset.round)
+  const round=a===0&&i!==0?[1,2]:[a,a+1,a+2]
+  startSet([i,...round.filter(j=>j!==i)])})
  $('#smart').onclick=()=>startSet(recommend(historyRows))
  }
  if(index===3){
@@ -63,6 +65,11 @@ function faculty(){
  }
 }
 $('#custom').innerHTML=`<span class="tag">Private workspace · English text</span><h1>Check a claim</h1><p>Paste a source and a claim or question. PaperLens ranks up to three passages on your device. Check them against the full text before you decide.</p><div class="grid"><section><label for="sourceText">Source excerpt</label><textarea id="sourceText" maxlength="16000" placeholder="Paste up to 16,000 characters"></textarea><label for="claimText">Claim or question</label><textarea id="claimText" maxlength="900" placeholder="What do you think the source shows?"></textarea><button id="scan" class="primary">Find evidence →</button><div class="choices" style="margin-top:12px"><button id="example">Load example</button><button id="abstract">Try an abstract</button><button id="wipe">Clear text</button></div></section><section id="findings" aria-live="polite" class="soft"><h2>Reading notes</h2>Check which words overlap, what the claim adds and whether the units agree.</section></div>`
+// Working text stays in this tab. Changing a source invalidates its evidence,
+// but must not silently discard the student's draft.
+let workingDraft='',workingReason=''
+function hasNotes(){return Boolean(workingDraft.trim()||workingReason.trim())}
+function clearWork(){workingDraft='';workingReason=''}
 function highlight(el,s,hits){
  const match=new Set(hits.map(w=>w.toLowerCase()))
  for(const part of s.split(/([\p{L}]+|\d+(?:\.\d+)?%?)/gu)){
@@ -81,6 +88,35 @@ $('#scan').onclick=()=>{
   $('#reflection').textContent=['Quote the words that establish the group, outcome and amount. Narrow your claim if any part is missing.','Identify the exact conflict. Missing evidence alone does not establish the opposite.','Name the missing measurement or comparison. Revise the claim to describe only what was measured.'][i]
  }})
  const list=$('#suggestions')
+ const pinned=new Map()
+ const revision=$('#rewrite')
+ revision.value=workingDraft
+ revision.oninput=()=>{workingDraft=revision.value}
+ const notes=document.createElement('div')
+ notes.innerHTML='<label for="editReason">What changed, and why?</label><textarea id="editReason" placeholder="Which words in the source changed your mind?"></textarea><p class="note" id="pinCount" role="status"></p><button id="takeNote" class="primary">Download evidence note</button><p class="note" id="noteStatus" role="status">Stays in this tab until you download or clear it. The file includes pinned quotes.</p>'
+ o.append(notes)
+ $('#editReason').value=workingReason
+ $('#editReason').oninput=e=>{workingReason=e.target.value}
+ function countPins(){
+  $('#pinCount').textContent=pinned.size ? 'Evidence pinned · '+[...pinned.keys()].sort((a,b)=>a-b).map(n=>'sentence '+n).join(', ') : 'No quotes pinned. You can record a missing result without choosing a sentence.'
+ }
+ countPins()
+ $('#takeNote').onclick=()=>{
+  const verdict=decisions.find(b=>b.getAttribute('aria-pressed')==='true')
+  if(!verdict||!workingReason.trim()||(!pinned.size&&verdict!==decisions[2])){
+   $('#noteStatus').textContent='Choose a verdict and explain it. For support or contradiction, pin at least one sentence above.'
+   return
+  }
+  const note=['PaperLens · My reading','Claim: '+claim,'My verdict: '+verdict.textContent,
+    ...[...pinned].sort(([a],[b])=>a-b).map(([n,q])=>'Sentence '+n+': '+q),
+    'My revision: '+(workingDraft.trim()||'No revision recorded'),'My reason: '+workingReason.trim(),
+    'Verify quotations against the original and add the source citation before sharing.'].join('\n\n')
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob([note],{type:'text/plain;charset=utf-8'}))
+  a.download='PaperLens-evidence.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500)
+  $('#noteStatus').textContent='Download requested. Add the original citation to your note.'
+ }
+
  if(!best.s){
   list.innerHTML='<p id="match"><b>No clear match.</b> The evidence may be missing or phrased differently. Check the original passage, especially the reported results.</p>'
  }else{
@@ -113,13 +149,24 @@ $('#scan').onclick=()=>{
     copy.remove()
    }
    block.append(label)
-   if(a.weak){
+   const planned=/\b(?:trial protocol|planned to|will (?:measure|assess|test|evaluate)|study protocol|primary objective|aimed to)\b/i.test(a.s)
+   if(a.weak||planned){
     const warning=document.createElement('p')
     warning.className='note warn'
-    warning.textContent='Weak match. Check whether the source actually addresses your question.'
+    warning.textContent=planned?'Study plan detected. Look for an observed outcome before treating this sentence as a result.':'Weak match. Check whether the source actually addresses your question.'
     block.append(warning)
    }
-   block.append(line,cues,jump)
+   const pin=document.createElement('button')
+   pin.textContent='Pin sentence '+(a.i+1)
+   pin.style.margin='4px'
+   pin.setAttribute('aria-pressed','false')
+   pin.onclick=()=>{
+    const n=a.i+1
+    if(pinned.has(n))pinned.delete(n)
+    else pinned.set(n,a.s)
+    pin.setAttribute('aria-pressed',String(pinned.has(n)));countPins()
+   }
+   block.append(line,cues,jump,pin)
    list.append(block)
   }
  }
@@ -134,8 +181,38 @@ $('#abstract').onclick=()=>{
  $('#scan').click()
  $('#suggestions').insertAdjacentHTML('afterend','<details><summary>Review this fictional study</summary><p>Compare the two attendance rates. The gap is 15 percentage points. The students chose whether to opt in, so the data alone cannot establish cause. Look at the methods and conclusion alongside the result.</p></details>')
 }
+// A deliberately tempting match with no outcome. Require a decision before the explanation.
+const trap=document.createElement('button')
+trap.id='trap';trap.textContent='Try a missing result'
+$('#wipe').before(trap)
+trap.onclick=()=>{
+ $('#sourceText').value='Researchers planned to test whether daily quizzes improve exam scores. They enrolled 60 students in a six-week study. The trial protocol specified a final mathematics exam as the main outcome.'
+ $('#claimText').value='Daily quizzes improved exam scores.'
+ $('#scan').click()
+ const task=document.createElement('p')
+ task.className='good'
+ task.textContent='Quick challenge · Read the quiz study, then choose a verdict below. Which words justify it?'
+ $('#findings').prepend(task)
+ const feedback=document.createElement('div')
+ feedback.className='good';feedback.setAttribute('role','status');feedback.hidden=true
+ $('#reflection').after(feedback)
+ document.querySelectorAll('#readingChoice button').forEach((b,i)=>b.addEventListener('click',()=>{
+  feedback.hidden=false
+  feedback.textContent=['Look again. “Planned to test” tells us the question. Which sentence reports the exam scores?', 'A missing result cannot establish that quizzes failed. Both improvement and no improvement are possible.', 'Exactly. The excerpt reports the plan and sample. A defensible revision is “Researchers planned to test whether daily quizzes improve exam scores.”'][i]
+ }))
+}
 $('#wipe').onclick=()=>{$('#sourceText').value='';$('#claimText').value='';$('#findings').textContent='Workspace cleared.'}
-for(const el of [$('#sourceText'),$('#claimText')])el.oninput=()=>{$('#findings').textContent='Run the check to update your notes.'}
+for(const b of [trap,$('#example'),$('#abstract'),$('#wipe')]){
+ const action=b.onclick
+ b.onclick=()=>{
+  if((hasNotes()||$('#sourceText').value.trim()||$('#claimText').value.trim())&&!confirm('Replace this workspace? Download any notes you want to keep first.'))return
+  clearWork();action()
+ }
+}
+
+for(const el of [$('#sourceText'),$('#claimText')])el.oninput=()=>{
+ $('#findings').textContent=hasNotes()?'Draft retained. Find evidence again to review your draft and reselect quotes for the edited text.':'Run the check to update your notes.'
+}
 
 
 // Each pair changes one property of the evidence while leaving the claim fixed.
@@ -187,6 +264,10 @@ function planningPanel(){
 }
 
 swap=Math.random()<.5;showTab(0);render()
+// Fixed entry points never read a passage or a draft from a URL.
+if(location.hash==='#missing'){showTab(2);trap.click();window.scrollTo(0,0)}
+if(location.hash==='#switch')showTab(6)
+if(location.hash==='#pilot')showTab(5)
 
 function diagnostics(rows){
  const s=classroom.summary(rows)
