@@ -13,6 +13,9 @@ button.primary:disabled{opacity:.55}.tiles button{font-size:16px;line-height:1.6
 #units .track span{background:#246453}#units .track i{background:#b95623}
 #units output{display:block;font-weight:650;font-variant-numeric:tabular-nums}
 #units p{margin-bottom:6px}#second{min-height:132px}
+#lab .note a{color:#185242;font-weight:650;text-underline-offset:3px}
+ .grid>*{min-width:0}#findings button{max-width:100%}
+ @media(max-width:420px){.tabs button{font-size:12px;overflow-wrap:anywhere}.tabs{grid-template-columns:repeat(3,minmax(0,1fr))}button{min-height:40px}nav{height:auto;padding:12px 0}.links{flex-wrap:wrap;justify-content:flex-end}}
 </style>
 <header><nav><b class="logo"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#18493e"/><path d="M9 8h14v18H9zM12 13h8m-8 4h5" stroke="white" fill="none" stroke-width="1.8"/><circle cx="22" cy="21" r="5" fill="#ffcf89" stroke="#18493e"/><path d="M25 25l5 5" stroke="#ffcf89" stroke-width="3"/></svg>PaperLens</b><span class="links"><a href="demo.html">Watch demo</a><button onclick="help.showModal()">How it works</button></span></nav></header>
 <dialog id="help" style="max-width:min(450px,90%);border:none;border-radius:16px;color:inherit;padding:28px"><h2>Read like a reviewer</h2><p>Choose the source sentence that best tests the claim. Decide how much it supports and mark every change in meaning. Write your own version before checking the example.</p><p>Each case scores one verdict, one evidence choice and four checks. Leave all four unchecked if the claim is accurate. Compare your writing yourself. No AI grades your words.</p><form method="dialog"><button>Close</button></form></dialog>
@@ -30,11 +33,12 @@ function options(list,key){return list.map((s,i)=>'<button aria-pressed="false" 
 function render(){
  id=queue[pos];x={id,answer:null,evidence:null,errors:[]}
  let [title,claim,source]=lessons[id]
- $('#lab').innerHTML=`<div class="row"><span class="tag">Evidence lab &nbsp; / &nbsp; ${id?'Independent check':'Guided practice'}</span><div class="row"><small>Case ${pos+1} / ${queue.length}</small><div class="steps">${queue.map((_,i)=>'<i class="'+(i<=pos?'on':'')+'"></i>').join('')}</div></div></div><h1>${title}</h1><div class="grid"><article><small>Student claim</small><blockquote>“${claim}”</blockquote><div class="source"><span class="tag">Source excerpt</span><p class="note">Select the strongest evidence for your verdict.</p>${options(source,'evidence')}</div><p class="sub">Fictional study &nbsp; / &nbsp; Classroom exercise</p></article>
+ $('#lab').innerHTML=`<div class="row"><span class="tag">Evidence lab &nbsp; / &nbsp; ${id?'Independent check':'Guided practice'}</span><div class="row"><small>Case ${pos+1} / ${queue.length}</small><div class="steps">${queue.map((_,i)=>'<i class="'+(i<=pos?'on':'')+'"></i>').join('')}</div></div></div><h1>${title}</h1>${id===0?'<p class="note">Choose a sentence, check the claim and rewrite it. Or <a href="#switch" id="quickPair">try a 30-second evidence challenge →</a></p>':''}<div class="grid"><article><small>Student claim</small><blockquote>“${claim}”</blockquote><div class="source"><span class="tag">Source excerpt</span><p class="note">Select the strongest evidence for your verdict.</p>${options(source,'evidence')}</div><p class="sub">Fictional study &nbsp; / &nbsp; Classroom exercise</p></article>
 <section id="panel"><h2>Does the claim hold up?</h2><div class="choices">${options(verdicts,'answer')}</div><b>What changed?</b><div class="note">Select all that apply, or leave blank if none.</div><div class="choices">${options(labels,'errors')}</div><label for="draft">Your evidence-based revision</label><textarea id="draft" maxlength="1200" placeholder="Rewrite the claim or defend it as written."></textarea><label for="reason">Why?</label><textarea id="reason" maxlength="600" placeholder="Explain one choice using the source."></textarea>${id?'':'<details><summary>Need a hint?</summary>Who chose to attend? What unit did the researcher use? Could motivation explain the difference?</details>'}<div class="warn" role="alert"></div><button id="check" class="primary">Check my reasoning →</button></section></div>`
  window.scrollTo(0,0)
 }
 $('#lab').onclick=async e=>{
+ if(e.target.id==='quickPair'){e.preventDefault();showTab(6);return}
  let b=e.target.closest('button');if(!b||busy)return
  if(b.dataset.key){
  let k=b.dataset.key,i=Number(b.dataset.i)
@@ -83,4 +87,4 @@ function finish(){
  $('#save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([notes],{type:'text/plain'}));a.download='PaperLens-notes.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
  $('#rec').textContent=reasonForSet();$('#more').onclick=()=>startSet(recommend(historyRows));$('#restart').onclick=()=>startSet(queue);window.scrollTo(0,0)
 }
-</script><script src="classroom.js?v=1"></script><script src="coach.js?v=revision2"></script></html>
+</script><script src="classroom.js?v=1"></script><script src="coach.js?v=evidence3"></script></html>
