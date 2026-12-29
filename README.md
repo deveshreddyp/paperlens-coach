@@ -4,6 +4,14 @@ Can a real citation support the wrong claim? This independent teaching prototype
 
 [Watch the 1 min 59 sec demo with chapters and captions](https://deveshreddyp.github.io/paperlens-coach/demo.html) · [Open the lab](https://deveshreddyp.github.io/paperlens-coach/)
 
+## A quick classroom test
+
+[Try two studies with the same attendance rates](https://deveshreddyp.github.io/paperlens-coach/#switch). Ask a learner to choose the better source for a causal claim and commit to a confidence level. Ask what would change if the students chose their own treatment.
+
+[Try the missing result](https://deveshreddyp.github.io/paperlens-coach/#missing). The fictional quiz study describes a plan. Choose a verdict, explain which observation is missing and download an evidence note. A learner can record insufficient evidence without a quote. To argue for support or contradiction, pin a sentence and explain the decision. A plan warning is a wording cue and can miss paraphrases. It never determines the verdict.
+
+**Privacy and reset.** Editing an excerpt clears the pinned quotes and verdict, while keeping the draft and explanation in memory for the next search. Recheck both against the new passage. Clearing the workspace or reloading removes the draft. Downloaded text files include selected quotes. Add a source citation and check for sensitive text before sharing.
+
 ## A 60-second walkthrough
 
 Open **Practice** and select the sentence about the 28 volunteers. Choose your verdict, flag any changes, and write a revision and a reason. After checking, move the baseline slider from 50 to 80. The same eight-point gap goes from 16% to 10% relative to those hypothetical scores. The original study gives neither baseline.
